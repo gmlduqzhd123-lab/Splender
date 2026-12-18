@@ -558,7 +558,7 @@ dialog .ledger{margin:10px 0 18px}
  .cargo .shortcut{position:relative;margin:0;min-height:44px}
  aside>.cargo{display:grid;grid-template-columns:auto 1fr;gap:0 4px;padding-block:0 4px}
  .cargo .ledger{grid-column:span 2;grid-row:2}
- .cargo .badgegoal{grid-row:1;grid-column:2;font-size:11px}
+ .cargo .badgegoal{grid-row:1;grid-column:2;font-size:11px;align-self:center}
  .bin{min-height:44px}
  header{min-height:44px}
  .players{margin:0}

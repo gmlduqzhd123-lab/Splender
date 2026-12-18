@@ -59,7 +59,7 @@ function load(){
 }
 function resetPrivate(){
   version++;cfg=null;selectedId=null;askAction=null;saveAgain=null;search=null;drill=null;
-  clearTimeout(toastTimer);$('live').textContent='';
+  clearNotice();
 }
 function remember(render){
   parents.push({render,top:panel.scrollTop,button:document.activeElement?.getAttribute('data-a')});
@@ -82,6 +82,9 @@ function tone(seq=[523,784]){
       gain.gain.exponentialRampToValueAtTime(.0001,t+.45);o.start(t);o.stop(t+.5);
     });
   }catch{sound=false;announce("소리를 재생할 수 없어 효과음을 껐어요.");}
+}
+function clearNotice(){
+  clearTimeout(toastTimer);$('live').textContent='';
 }
 function announce(text){
   clearTimeout(toastTimer);$('live').textContent=text;
@@ -378,10 +381,10 @@ function shield(){
  clearTimeout(timer);close();selection=[];screen='shield';app.className='veil';document.body.className='atsea';
  app.innerHTML=`<section class="cover">${mark}<p>${s.round}라운드 · 목표 ${s.config.goal}점</p><h1>${esc(me().name)}</h1>
  <p>선장에게 기기를 넘겨주세요.</p>${btn('unlock',ico('eye')+'내 차례 시작','primary full')}${btn('exit','홈으로','quiet')}</section>`;
- scrollTo(0,0);$('live').textContent='';
+ scrollTo(0,0);clearNotice();
 }
 function result(){
- clearTimeout(timer);close();screen='result';app.className='veil';document.body.className='atsea';
+ clearNotice();clearTimeout(timer);close();screen='result';app.className='veil';document.body.className='atsea';
  const sorted=rank(s),winner=sorted[0];
  app.innerHTML=`<section class="cover result">${mark}<div class="eng">항해 완료</div><h1>${esc(winner.name)} 승리</h1>
  <p>${s.round}라운드에 목표 ${s.config.goal}점에 먼저 도착했어요!</p>
@@ -549,6 +552,7 @@ async function storeState(candidate,fresh=false){
 }
 function commit(action){
  if(locked||!s||screen!=='board')return;
+ clearNotice();
  try{const candidate=Voyage.move(s,{rev:s.rev,...action}); storeState(candidate);}
  catch(e){announce(e.message);}
 }
