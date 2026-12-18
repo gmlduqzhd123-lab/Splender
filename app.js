@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 if(typeof Voyage==='undefined'||typeof Archive==='undefined')return;
-const {cards:C,NAMES:N,sum,zero,ROUNDS,LIMIT,score,price,preview,rank,discount}=Voyage;
+const {cards:C,NAMES:N,sum,zero,TIERS,LEVELS,score,price,preview,rank,discount}=Voyage;
 const $=id=>document.getElementById(id), app=$('app'), panel=/** @type {HTMLDialogElement} */ ($('panel'));
 const esc=x=>String(x).replace(/[&<>"']/g,t=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[t]));
 const paths={
@@ -29,28 +29,36 @@ const paths={
 };
 const ico=(x,w=20)=>`<svg viewBox="0 0 24 24" aria-hidden="true" width="${w}" height="${w}" fill="${['play','star','moon'].includes(x)?'currentColor':'none'}" stroke="currentColor" stroke-width="${['play','star','moon'].includes(x)?1.4:2}" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[x]}"/></svg>`;
 const orb=(c,size=24)=>`<span class="orb c${c}" role="img" aria-label="${N[c]}" title="${N[c]}" style="--o:${size}px">${ico(['wave','air','sun','fire','moon'][c],size*.73)}</span>`;
-const pair=(a,b,sz=21)=>`<span class="pair">${orb(a,sz)}${ico('arrow',14)}${orb(b,sz)}</span>`;
 const btn=(a,t,cls='',extra='')=>`<button class="${cls}" data-a="${a}" ${extra}>${t}</button>`;
 const iconBtn=(a,t,i)=>btn(a,ico(i),'icon',`aria-label="${t}" title="${t}"`);
 const amounts=xs=>xs.map((x,i)=>x?`<span class="amt">${orb(i,21)}${x}</span>`:'').join('')||'무료';
 const art=(id,cls='')=>`<span class="art ${cls}" style="--x:${C[id].art%3*50}%;--y:${Math.floor(C[id].art/3)*50}%"></span>`;
-const sign=x=>x>0?'+'+x:String(x);
 const mark=`<svg class="mark" viewBox="0 0 180 74" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 47H55M125 47H175M20 47L26 44 32 47 26 50Z M148 47L154 44 160 47 154 50Z"/><circle cx="90" cy="38" r="31" stroke-dasharray="1.2 4"/><circle cx="90" cy="38" r="26"/><path d="M91 16A23 23 0 1 0 110 51A21 21 0 0 1 91 16Z" fill="currentColor"/><path d="M100 23L102 33 110 35 102 37 100 44 98 37 91 35 98 33Z M90 0L93 7 90 12 87 7Z" fill="currentColor"/></svg>`;
 const KEY=Archive.key, SOUND='moonroute-audio';
 let s=null,raw=null,screen='home',locked=false,modal='',selection=[],timer,toastTimer,focusEl,storage=true,invalid=false,sound=false,context,guided=true;
-let cfg,details,drop,askAction,saveAgain,shared=false,version=0,wide=false;
+let cfg,legacy,selectedId,askAction,saveAgain,shared=false,version=0,wide=false;
 let parents=[],search,drill,collapsed=false;
-const baseConfig=()=>({mode:'ai',level:'normal',names:['나','루나'],first:0});
+const levels=['입문','쉬움','보통','어려움'];
+const showLevel=x=>levels[LEVELS.indexOf(x)];
+const baseConfig=()=>({mode:'ai',level:'starter',goal:8,names:['나','루나'],first:0});
 function load(){
-  invalid=false;storage=true;
-  try {raw=localStorage.getItem(KEY);}
-  catch {storage=false;raw=null;}
-  try {sound=localStorage.getItem(SOUND)==='1'}catch{sound=false}
+  invalid=false;storage=true;legacy=null;
+  try{
+    raw=localStorage.getItem(KEY);
+    const old=localStorage.getItem(Archive.previous);
+    if(raw===null&&Archive.shared(old)){
+      localStorage.setItem(KEY,old);raw=old;
+    }
+    if(old&&!Archive.shared(old)){
+      try{const item=JSON.parse(old);if(item?.schema===1)legacy=item;}catch{/* 손상된 구판 기록은 변경하지 않는다. */}
+    }
+  }catch{storage=false;raw=null;}
+  try{sound=localStorage.getItem(SOUND)==='1'}catch{sound=false}
   shared=Archive.shared(raw);
   try{s=raw!==null&&!shared?Voyage.validate(JSON.parse(raw)):null;}catch{invalid=true;s=null;}
 }
 function resetPrivate(){
-  version++;cfg=null;details=null;drop=null;askAction=null;saveAgain=null;search=null;drill=null;
+  version++;cfg=null;selectedId=null;askAction=null;saveAgain=null;search=null;drill=null;
   clearTimeout(toastTimer);$('live').textContent='';
 }
 function remember(render){
@@ -106,17 +114,17 @@ function home(){
   const resume=s&&s.phase!=='end';
   app.innerHTML=`<div class="soundtop">${btn('tools',ico('tune',17)+(shared?'공용 기기':'수업·저장'),'toolmenu')}<button class="toolmenu" data-ys-install>📲 <span class="ys-w">앱 </span>설치</button><button class="toolmenu" data-qr aria-label="QR 코드로 접속">📱 QR</button>${titleSound()}</div>
   <section class="welcome">${mark}
-  <h1>달빛 항로</h1><div class="eng">MOONLIT VOYAGES</div>
-  <p>자원을 모아 하늘섬을 잇고 점수를 얻어요.</p>
+  <h1>달빛 항로</h1><div class="eng">MOONLIT VOYAGES · 2.0</div>
+  <p>자원을 모아 항구를 사세요. 살수록 더 싸져요!</p>
   <div class="menu">
-    ${btn(resume?'resume':'quick',ico(resume?'ship':'play',22)+(resume?'이어하기':'AI와 바로 시작')+ico('arrow',19),'primary big')}
-    ${resume?`<small>${s.config.mode==='ai'?'AI 대전':'한 기기 대전'} · ${s.seats.length}인 · ${s.round}라운드</small>`:''}
+    ${btn(resume?'resume':'quick',ico(resume?'ship':'play',22)+(resume?'이어하기':'입문 AI와 바로 시작')+ico('arrow',19),'primary big')}
+    ${resume?`<small>${s.config.mode==='ai'?'AI 대전':'한 기기 대전'} · ${s.seats.length}인 · ${s.round}라운드 · 목표 ${s.config.goal}점</small>`:''}
     ${btn('setup',ico('users')+(resume?'새 게임 설정':'게임 설정')+'<small>2~4인</small>','secondary big')}
-    ${btn('rules',ico('book',18)+'게임 방법','quiet')}
+    <div class="homehelp">${btn('practice',ico('map',18)+'구매 연습','quiet')}${btn('rules',ico('book',18)+'게임 방법','quiet')}</div>
     ${s&&s.phase==='end'?btn('result','지난 결과 보기','quiet'):''}
     ${shared?btn('switch','사용자 전환 · 경기 지우기','quiet'):''}
   </div>${shared?'<p class="warn">공용 기기 · 새로고침하면 경기가 사라져요.</p>':''}${!storage||invalid?`<p class="warn" role="alert">${invalid?'저장 기록을 읽지 못했어요. 원본을 보존했어요. 수업·저장에서 다시 확인하세요.':'저장 공간을 사용할 수 없어 이번 창에서만 진행합니다.'}</p>`:''}
-  </section><div class="footnote">${ico('users',16)} 2~4인 <i></i> ${ico('time',16)} 약 10~20분 <i></i> ${ico('flag',16)} 14라운드</div>
+  </section><div class="footnote">${ico('users',16)} 2~4인 <i></i> ${ico('flag',16)} 8 · 12 · 20점 <i></i> ${ico('star',16)} 할인 모으기</div>
   <p class="ys-credit">© 2026 엽쌤. All rights reserved. · <a href="https://gmlduqzhd123-lab.github.io/YScode/">엽쌤의 다른 앱 보기 →</a></p>`;
   scrollTo(0,0);
 }
@@ -128,7 +136,8 @@ function setup(){
   popup('setup','게임 설정',`
   <h3>플레이 방식</h3>${choices('mode',[['ai','AI와 연습'],['local','한 기기로 함께']],cfg.mode)}
   <h3>전체 인원</h3>${choices('count',[2,3,4].map(x=>[x,x+'명']),cfg.count)}
-  ${bots?'<h3>AI 난이도</h3>'+choices('level',[['easy','쉬움'],['normal','보통']],cfg.level):''}
+  <h3>목표 점수</h3>${choices('goal',[[8,'입문 8점'],[12,'기본 12점'],[20,'전략 20점']],cfg.goal)}
+  ${bots?'<h3>AI 난이도</h3>'+choices('level',LEVELS.map((level,i)=>[level,levels[i]]),cfg.level):''}
   ${shared?'<p>공용 기기에서는 번호로 참여해요. 경기는 저장되지 않아요.</p>':'<h3>선장 별명 <small>선택 · 최대 9자</small></h3><div class="names">'+nameFields+'</div>'}
   <h3>첫 차례</h3>${choices('first',nums,cfg.first)}
   ${btn('start',ico('ship')+'항해 시작','primary full')}`);
@@ -136,7 +145,7 @@ function setup(){
 function startConfig(){
   const names=Array.from({length:cfg.count},(_,i)=>
     cfg.mode==='ai'&&i?['','루나','노아','솔'][i]:cfg.names[i]?.trim().slice(0,9)||(cfg.mode==='ai'?'나':(i+1)+'번 선장'));
-  begin({mode:cfg.mode,level:cfg.level,first:cfg.first,names:names.map((n,i)=>names.filter(x=>x===n).length>1?n+' · '+(i+1):n)});
+  begin({mode:cfg.mode,level:cfg.level,goal:cfg.goal,first:cfg.first,names:names.map((n,i)=>names.filter(x=>x===n).length>1?n+' · '+(i+1):n)});
 }
 function begin(config){
   const go=()=>{guided=true;search=null;storeState(Voyage.create(config),true)};
@@ -144,47 +153,34 @@ function begin(config){
   else go();
 }
 function rules(){
-  popup('rules','게임 방법',`
-    <p class="intro">한 사람당 <b>14번</b>의 차례가 있어요. 항구를 열고 이어서 가장 높은 점수를 얻으세요.</p>
-    <p>① 자원 모으기 → ② 항구 열기 → ③ 같은 기호 잇기</p>
-    ${btn('practice',ico('map')+'기호 연결 연습','secondary full')}
-    <h3>차례마다 하나만 선택해요</h3>
-    <div class="guide"><b>1</b><p><strong>자원 수집</strong>바람길에서 바로 이웃한 두 자원을 누르고 수집을 확정하세요. 같은 종류도 가능해요. 새 자원은 오른쪽에 들어와요.</p></div>
-    <div class="guide"><b>2</b><p><strong>항구 예약</strong>공개된 항구나 미지의 항구 한 곳을 보관하고 바람길에서 자원 하나를 받아요. 예약은 두 곳까지, 내 예약에서 나중에 열 수 있어요.</p></div>
-    <div class="guide"><b>3</b><p><strong>항구 개항</strong>자원을 내고 항구를 내 항로의 왼쪽이나 오른쪽에 놓아요. 카드 오른쪽 기호는 다음부터 그 자원을 하나씩 할인해 줘요. 할인은 쌓여요.</p></div>
-    <h3>같은 기호를 연결해요</h3>
-    <div class="demo">${pair(0,1,27)} <b>+2</b> ${pair(1,2,27)}</div>
-    <p>맞닿는 기호가 같으면 <b>2점과 달빛 1개</b>를 받아요. 달빛은 어떤 자원으로도 쓸 수 있어요. 시작할 때 한 개 받습니다. 자원은 달빛까지 총 7개, 넘치면 원하는 것을 반환하세요.</p>
-    <p>항구가 세 곳 이상일 때 항로의 양 끝 기호가 같으면 <b>귀환 3점</b>이 더해져요. 끝이 달라지면 사라져요. 동점이면 연결 횟수가 많은 사람이, 그래도 같으면 함께 이겨요.</p>
-    ${btn('close','알겠어요','primary full')}`);
+ popup('rules','게임 방법',`
+   <p class="intro">항구를 사서 <b>${s?.config.goal||8}점</b>에 먼저 도착하세요. 내 차례에는 아래에서 하나만 해요.</p>
+   <div class="guide"><b>1</b><p><strong>자원 모으기</strong>파도·바람·햇살·불꽃 중 2개를 눌러요. 같은 자원도 두 번 고를 수 있어요. 모두 한 차례씩 마치면 저장소가 다시 채워져요.</p></div>
+   <div class="guide"><b>2</b><p><strong>항구 구매하기</strong>카드 아래의 자원을 내면 별점을 받아요. 오른쪽 위 기호는 앞으로 계속 적용되는 할인이에요. 필요한 자원이 매번 1개씩 줄어요.</p></div>
+   <div class="guide"><b>3</b><p><strong>예약하기</strong>먼저 사고 싶은 항구를 내 예약에 넣고 달빛 1개를 받아요. 두 곳까지 예약할 수 있어요. 달빛은 부족한 자원을 자동으로 대신해요.</p></div>
+   <p>초급은 1점, 중급은 2~3점, 고급은 4~5점이에요. 할인 네 종류를 다 모으면 <b>한 번만 2점</b>을 더 받아요.</p>
+   ${btn('practice',ico('book')+'구매 연습','secondary full')}${btn('close','알겠어요','primary full')}`);
 }
 function me(){return s.seats[s.turn]}
 function own(){return s.config.mode==='ai'?s.seats[0]:me()}
 function active(){return screen==='board'&&!me().bot&&s.phase==='turn'&&!locked}
 function stocks(p){
  const d=discount(p);
- return `<div class="stock">${p.stock.map((v,i)=>`<div>${orb(i,32)}<small>${N[i]}</small><b>${v}</b><span class="${i<4&&d[i]?'shine':''}">${i===4?'만능':(d[i]?'−'+d[i]:'·')}</span></div>`).join('')}</div>`;
-}
-function summary(p){
- const v=score(p.route);
- return `<div class="summary"><span>항구 <b>${v.ports}</b></span><span>연결 <b>${v.links*2}</b></span><span>귀환 <b>${v.home}</b></span></div>`;
-}
-function ends(p){
- const r=p.route;
- return r.length?`<div class="ends">${orb(C[r[0]].a,29)}<i></i>${ico('ship',22)} ${r.length}곳<i></i>${orb(C[r.at(-1)].b,29)}</div>`:'<div class="ends empty">첫 항구를 열어 보세요</div>';
-}
-function routeList(p){
- return p.route.map((id,i)=>{
-   const c=C[id],linked=i>0&&C[p.route[i-1]].b===c.a;
-   return `<div class="rline">${art(id,'thumb')}<div>${esc(c.name)}<small>항구 ${c.points}점${linked?' <span>· 연결 +2점</span>':''}</small></div>${pair(c.a,c.b)}</div>`;
- }).join('');
+ return `<div class="ledger">
+  <span></span>${N.map((name,i)=>`<span class="resname">${orb(i,22)}${name}</span>`).join('')}
+  <b>내 자원</b>${p.stock.map(v=>`<strong>${v}</strong>`).join('')}
+  <b>영구 할인</b>${d.map(n=>`<span class="savedamt">${n?'−'+n:'·'}</span>`).join('')}<small>만능</small>
+ </div>`;
 }
 function inspect(i){
- const p=s.seats[i];
- const v=score(p.route);
- popup('inspect',esc(p.name)+'의 항로',`<p>총 ${v.total}점 · ${v.links}번 연결 · 예약 ${p.hand.length}곳 · 보유 자원과 할인</p>
- ${stocks(p)}${summary(p)}${ends(p)}${routeList(p)}
- <p>${v.home?'항구가 세 곳 이상이고 양 끝이 같아 귀환 3점을 받았어요.':'맞닿은 기호가 같으면 연결 +2점, 세 곳 이상에서 양 끝이 같으면 귀환 +3점이에요.'}</p>`);
+ const p=s.seats[i],v=score(p.route),d=discount(p);
+ const groups=d.map((n,color)=>{
+   if(!n)return '';
+   return `<h3>${orb(color,22)} ${N[color]} 할인 ${n}개</h3>`+p.route.filter(id=>C[id].bonus===color).map(id=>`<div class="rline">${art(id,'thumb')}<div>${C[id].name}<small>${TIERS[C[id].tier]} 항구</small></div><b>${C[id].points}점</b></div>`).join('');
+ }).join('');
+ popup('inspect',esc(p.name)+'의 항구',`<p>총 ${v.total}점 · 구매 ${p.route.length}곳 · 예약 ${p.hand.length}곳</p>
+ ${stocks(p)}<div class="bill">항구 ${v.ports}점 · 네 종류 보너스 ${v.bonus}점</div>
+ ${groups||'<p>아직 구매한 항구가 없어요. 초급 항구부터 살펴보세요.</p>'}`);
 }
 function logRows(log,seats,filter){
  const term=filter.term.trim().toLocaleLowerCase('ko');
@@ -208,212 +204,190 @@ function recordList(){
  filterLog();
  if(search.top)panel.scrollTop=search.top;
 }
+// 수업용 예시는 실제 구매 계산을 사용하지만 경기와 저장 기록은 바꾸지 않는다.
 function practice(step){
  if(step==='start'){
-   remember(modal==='rules'?rules:tools);
-   drill={index:0};
+   if(modal==='rules'||modal==='tools')remember(modal==='rules'?rules:tools);
+   drill={phase:1,picks:[],tip:''};
+ }else if(step==='reset'){drill={phase:1,picks:[],tip:''}}
+ else if(step==='buy'&&drill.phase===2)drill.phase=3;
+ else if(step==='help')drill.tip='파란 파도 하나와 노란 햇살 하나를 눌러요.';
+ else if(drill.phase===1){
+   const i=Number(step);
+   if(![0,2].includes(i)||drill.picks.includes(i))drill.tip='그 자원은 이미 충분해요. 카드에 필요한 다른 기호를 찾아보세요.';
+   else{drill.picks.push(i);drill.tip='';if(drill.picks.length===2)drill.phase=2;}
  }
- if(step==='next')drill.index++;
- if(step==='start'||step==='next')Object.assign(drill,{hint:0,answer:'',done:false});
- const i=drill.index%4, a=i,b=(i+1)%4, right=i%2===0;
- const x=right?b:(a+2)%4,y=right?(b+2)%4:a;
- const edge=right?'오른쪽':'왼쪽',target=right?b:a;
- if(step==='hint')drill.hint=Math.min(drill.hint+1,2);
- if(step==='reveal'||step==='L'||step==='R'){
-   drill.done=step==='reveal'||step===(right?'R':'L');
-   drill.answer=drill.done?(step==='reveal'?'정답은 '+edge+'이에요.':'맞았어요!')+' '+N[target]+'끼리 닿아서 2점과 달빛 1개를 받아요.':'이쪽은 기호가 달라요. 반대쪽도 살펴보세요.';
- }
- popup('practice','기호 연결 연습',`<p>새 항구를 어느 쪽에 붙이면 같은 기호가 만날까요?</p>
- <h3>내 항로</h3><div class="demo">${pair(a,b,32)} ${N[a]} → ${N[b]}</div>
- <h3>새 항구</h3><div class="demo">${pair(x,y,32)} ${N[x]} → ${N[y]}</div>
- ${drill.done?btn('practice:next','다른 문제 풀기','primary full'):`<div class="actions">${btn('practice:L','왼쪽','pick')}${btn('practice:R','오른쪽','pick')}</div>
- <div class="actions">${btn('practice:hint','힌트 '+drill.hint+'/2','quiet',drill.hint===2?'disabled':'')}${btn('practice:reveal','정답 보기','quiet')}</div>`}
- <p id="feedback" role="status"></p>
- ${btn('close','연습 마치기','secondary full')}`);
- $('feedback').textContent=drill.answer+(drill.done?'':['',' 두 항구의 맞닿는 끝을 봐요.',' 두 곳에서 '+N[target]+' 기호를 찾아봐요.'][drill.hint]);
- focusAction(drill.done?'practice:next':step==='hint'&&drill.hint===1?'practice:hint':'practice:L');
+ const {phase,picks,tip}=drill;
+ const demo=C.find(c=>c.bonus===1&&c.cost.join()==='1,0,1,0');
+ const second=C.find(c=>c.tier===0&&c.cost[1]===1&&sum(c.cost)===2);
+ const q=price({route:[demo.id],stock:zero()},second.id);
+ const example=phase===3?second:demo;
+ const title=['','자원 두 개 모으기','항구 구매하기','할인 확인하기'][phase];
+ popup('practice','구매 연습 · '+phase+'/3',`
+   <h3>${title}</h3>
+   <p>${phase===1?'파도와 햇살을 하나씩 눌러 보세요.':phase===2?'준비 끝! 모은 자원으로 첫 항구를 사세요.':'첫 항구를 사서 1점과 바람 할인을 얻었어요.'}</p>
+   <div class="example">${art(example.id,'mini')}<div><b>${example.name} · ${example.points}점</b>
+   <p>원래 비용 ${amounts(example.cost)}</p>
+   <p>${phase===3?'할인 후 '+amounts(q.need):'받는 할인 '+orb(example.bonus,22)+' '+N[example.bonus]+' −1'}</p></div></div>
+   ${phase===1?`<div class="lessonbank">${N.slice(0,4).map((name,i)=>btn('practice:'+i,orb(i,32)+name,'pick '+(picks.includes(i)?'chosen':''),'aria-pressed="'+picks.includes(i)+'"')).join('')}</div>
+   <p role="status">${tip||'모은 자원 '+picks.length+' / 2'}</p>${btn('practice:help','힌트 보기','quiet')}`:
+   phase===2?btn('practice:buy','파도 1개와 햇살 1개로 구매','primary full'):`<p>다음 항구부터 ${orb(1,21)} 바람이 하나씩 덜 필요해요. 이 할인은 계속 남아요.</p>
+   ${btn('practice:reset','다시 연습','quiet')}`}
+   ${screen==='home'&&!s?btn('lessonPlay',phase===3?'입문 AI와 시작':'건너뛰고 시작',phase===3?'primary full':'quiet'):btn('close','연습 마치기','secondary full')}`);
+ if(phase===1&&picks.length)focusAction('practice:'+(picks[0]===0?2:0));
+ if(phase===2)focusAction('practice:buy');
+ if(phase===3)focusAction('lessonPlay');
+}
+function card(id,p){
+ const c=C[id],q=price(p,id);
+ const cost=q.need.some(Boolean)?amounts(q.need):'<span>무료</span>';
+ return btn('card:'+id,`${art(id)}
+  <span class="points">${ico('star',15)}${c.points}<span class="sr">점</span></span>
+  <span class="reward"><span class="sr">영구 할인</span>${orb(c.bonus,23)}<span>−1</span></span>
+  <span class="island">${c.name}</span>
+  <span class="fare"><span class="sr">할인 후 비용</span>${cost}
+    ${q.ok?'<b>'+ico('check',15)+'<span>구매</span><span class="sr">구매 가능</span></b>':'<span class="sr">자원 '+q.short+'개 부족</span>'}</span>`,
+  'port'+(q.ok?' afford':''),me().bot?'disabled':'');
+}
+function players(){
+ return s.seats.map((o,i)=>{
+   const v=score(o.route).total;
+   return btn('view:'+i,`<span class="avatar a${i}">${ico(o.bot?'ship':'flag',17)}</span>
+    <span class="pname">${esc(o.name)}${o.bot?' · AI':''}<small>구매 ${o.route.length} · 예약 ${o.hand.length}</small></span>
+    <b>${ico('star',15)}${v}<span class="sr">점, 항구 보기</span></b>
+    <span class="meter"><i style="width:${100*v/s.config.goal}%"></i></span>`,
+    'player '+(i===s.turn?'active':''));
+ }).join('');
 }
 function hand(){
  const p=me();
- popup('hand','내 예약 · '+p.hand.length+'/2',`<p>내가 예약한 항구만 여기에 모여요. 공개 항구를 눌러 예약하거나 미지의 항구를 예약하세요.</p>
- <div class="handgrid">${p.hand.map(id=>card(id,p)).join('')}</div>
- ${btn('mystery','미지의 항구 예약','secondary full',p.hand.length>=2||!s.deck.length?'disabled':'')}`);
+ popup('hand','내 예약 · '+p.hand.length+'/2',`
+  ${p.hand.length?'<p>예약한 항구를 눌러 구매하세요. 다른 사람은 이 항구를 살 수 없어요.</p>':'<p>아직 예약한 항구가 없어요. 원하는 항구를 누르고 예약하면 달빛 1개를 받아요.</p>'}
+  <div class="handgrid">${p.hand.map(id=>card(id,p)).join('')}</div>
+  ${btn('close','게임판으로','secondary full')}`);
 }
-function card(id,p){
- const c=C[id], q=price(p,id);
- const linked=['L','R'].some(side=>preview(p,id,side).linked);
- return btn('card:'+id,`${art(id)}
-   <span class="score">${ico('star',14)}${c.points}<span class="sr">점</span></span>
-   <span class="path">${pair(c.a,c.b)}</span>
-   <span class="ctitle">${c.name}${linked?'<em>연결 +2</em>':''}</span>
-   <span class="cost"><span class="sr">필요한 자원</span>${amounts(q.need)}${q.ok?'<b><span class="sr">개항 </span>가능</b>':'<span class="sr">자원 '+q.short+'개 부족</span>'}</span>`,
-   'port '+(q.ok?'afford':''));
+function advice(last){
+ if(last)return s.seats[last.who].name+' · '+last.text;
+ return me().bot?'잠시 기다려 주세요.':'자원 두 개를 모으거나 항구를 눌러 보세요.';
 }
-function windPrompt(){
- if(me().bot)return 'AI가 차례를 마칠 때까지 기다려 주세요';
- if(s.round===ROUNDS){
-   const p=me(),available=[...s.market,...p.hand].filter(id=>price(p,id).ok).length;
-   return available?'마지막 차례 · 열 수 있는 항구 '+available+'곳':'마지막 차례 · 열 수 있는 항구가 없어요';
- }
- return '이웃한 자원 2개를 고르세요';
+function hint(show){
+ const button=app.querySelector('.tipbtn');
+ button.setAttribute('aria-pressed',String(show));
+ app.querySelectorAll('.suggested').forEach(el=>el.classList.remove('suggested'));
+ $('advice').textContent=show?tip():advice(s.log[0]);
 }
-function returnNotice(total){
- const excess=total-LIMIT;
- return excess>0?`<p class="turnnote">자원이 ${total}개가 돼요. 확정 후 ${excess}개를 돌려주세요.</p>`:'';
+function tip(){
+ const pick=Voyage.decide({...Voyage.view(s),level:s.rev===0?'starter':'normal'},()=>.5);
+ const id=pick.kind==='buy'?pick.id:pick.target;
+ const selector=me().hand.includes(id)?'[data-a="hand"]':'[data-a="card:'+id+'"]';
+ app.querySelectorAll(selector).forEach(el=>el.classList.add('suggested'));
+ if(pick.kind==='take')for(const i of pick.picks)app.querySelector('[data-a="pick:'+i+'"]').classList.add('suggested');
+ if(pick.kind==='buy')return C[pick.id].name+' 구매 가능 · '+preview(me(),pick.id).delta+'점을 얻어요.'+(me().hand.includes(pick.id)?' 내 예약을 열어 보세요.':'');
+ return (me().hand.includes(pick.target)?'예약한 ':'')+C[pick.target].name+' 준비 · '+pick.picks.map(i=>N[i]).join(' + ')+' 모으기';
 }
 function board(reset=false){
  screen='board';document.body.className='atsea';app.className='sea';
- const p=own(), current=me(),ai=current.bot, r=s.round, last=s.log[0],owner=s.seats.indexOf(p);
- const phaseInfo=ai?esc(current.name)+' AI가 고르는 중…':esc(current.name)+'의 차례';
- const badges=s.seats.map((o,i)=>btn('view:'+i,`
-   <span class="avatar a${i}">${ico(i===s.config.first?'flag':'ship',17)}</span>
-   <span class="pname">${i===s.config.first?'<span class="first" aria-label="시작 좌석">⚑ </span>':''}${esc(o.name)}<small>${o.bot?'AI · ':''}항구 ${o.route.length} · 예약 ${o.hand.length}</small></span>
-   <b>${ico('star',14)} ${score(o.route).total}<span class="sr">점, 항로 확인</span></b>`,'player '+(i===s.turn?'active':''))).join('');
+ const p=own(),current=me(),ai=current.bot,last=s.log[0],d=discount(p);
+ const tiers=[2,1,0].map(t=>`<div class="tier tier${t}"><div class="tiername"><span aria-hidden="true">${'◆'.repeat(t+1)}</span>${TIERS[t]}</div>
+   ${s.market.slice(t*3,t*3+3).map(id=>card(id,p)).join('')}</div>`).join('');
+ const held=p.hand.filter(id=>price(p,id).ok).length;
+ const owner=s.seats.indexOf(p);
+ const handShortcut=btn('hand',ico('anchor',16)+'예약 '+p.hand.length+'/2'+(held?' · 구매 가능':''),'shortcut inline',ai?'disabled':'');
+
  app.innerHTML=`<div class="shell">
    <header>${iconBtn('exit','홈으로','back')}<span class="brand">${ico('moon',22)}달빛 항로</span>
-   <span class="round ${r===ROUNDS?'last':''}">${r===ROUNDS?'마지막 라운드':r+' / '+ROUNDS+' 라운드'}</span>
+   <span class="round">${ico('flag',16)} 목표 ${s.config.goal}점 <small>· ${s.config.mode==='ai'?showLevel(s.config.level)+' AI · ':''} ${s.round}라운드</small></span>
    <span class="tools">
-   ${wide?btn('fold',ico('tune'), 'icon','aria-label="보조 메뉴" aria-controls="secondary" aria-expanded="'+!collapsed+'"'):''}
-   <span id="secondary" ${wide&&collapsed?'hidden':''}>${iconBtn('log','기록','log')}${titleSound()}</span>${iconBtn('rules','게임 방법','book')}</span></header>
-   <div class="players n${s.seats.length}">${badges}</div>
-   <div class="turn" role="status"><strong>${phaseInfo}</strong><span>${last?esc(s.seats[last.who].name)+' · '+esc(last.text):'가장 높은 점수로 항해를 마치세요.'}</span></div>
-   <div class="pocket">${btn('view:'+owner,p.stock.map((v,i)=>'<span>'+orb(i,20)+v+'</span>').join(''),'pstock','title="내 자원과 할인, 항로 보기"')}${btn('hand','내 예약 '+p.hand.length,'handbtn',ai?'disabled':'')}</div>
+    ${wide?btn('fold',ico('tune'),'icon','aria-label="보조 메뉴" aria-controls="secondary" aria-expanded="'+!collapsed+'"'):''}
+    <span id="secondary" ${wide&&collapsed?'hidden':''}>${iconBtn('log','항해 기록','log')}${titleSound()}</span>
+    ${iconBtn('rules','게임 방법','book')}</span></header>
+   <div class="players n${s.seats.length}">${players()}</div>
+   <div class="turn" role="status"><strong>${esc(current.name)}${ai?' AI가 고르는 중…':'의 차례'}</strong>
+   <span id="advice">${esc(advice(last))}</span>
+   ${btn('tip',ico('sun',16)+'힌트','tipbtn',ai?'disabled':'aria-pressed="false"')}</div>
    <div class="board">
-    <section class="ocean">
-     <div class="wind box"><div class="label"><h2>바람길</h2><span id="windlabel" role="status">${windPrompt()}</span></div>
-      <div class="windrow">${s.wind.map((c,i)=>btn('wind:'+i,orb(c,44),'bead',`aria-pressed="false" aria-label="${i+1}번째 ${N[c]}" ${ai?'disabled':''}`)).join('')}</div>
-      <div id="dock"></div>
-     </div>
-     <div class="label skyhead"><h2>하늘 항구</h2><span>할인 적용 비용 · 눌러서 개항 또는 예약</span></div>
-     <div class="ports">${s.market.map(id=>card(id,p)).join('')}</div>
+    <section class="market" aria-label="구매할 항구">
+      <div class="label skyhead"><h2>하늘 항구</h2><span>별은 점수 · 오른쪽은 할인 · 아래는 비용</span></div>
+      ${tiers}
     </section>
     <aside>
-     <div class="box cargo"><div class="label"><h2>내 자원</h2><span>${sum(p.stock)} / ${LIMIT}개</span></div>
-      ${stocks(p)}<p class="tiny">아래 숫자는 개항할 때마다 받는 할인입니다.</p>
-     </div>
-     <div class="box route"><div class="label"><h2>내 항로</h2>${btn('view:'+owner,'자세히 '+ico('arrow',14),'inline')}</div>
-      ${ends(p)}${summary(p)}
-     </div>
-     <div class="box reserved"><div class="label"><h2>내 예약 <small>${p.hand.length}/2</small></h2>${btn('mystery','미지의 항구','inline',p.hand.length>=2||!s.deck.length||ai?'disabled':'')}</div>
-      <div class="holds">${[0,1].map(i=>p.hand[i]!==undefined?btn('card:'+p.hand[i],art(p.hand[i],'thumb')+'<span>'+C[p.hand[i]].name+'<small>'+(price(p,p.hand[i]).ok?'개항 가능':'확인하기')+'</small></span>','saved'):'<span class="blank">'+ico('anchor',17)+'빈자리</span>').join('')}</div>
-     </div>
+     <section class="box stores">
+       <div class="label"><h2>자원 모으기</h2><span id="picktext" role="status">원하는 자원 2개 선택</span></div>
+       <div class="bank">${s.supply.map((n,i)=>btn('pick:'+i,`${orb(i,43)}<span>${N[i]} <b>${n}</b></span><i></i>`,'bin','aria-pressed="false" '+(ai||!n?'disabled':''))).join('')}</div>
+       <div class="bankactions">${btn('cancel','취소','soft','disabled')}${btn('collect','수집 확정 · 0/2','primary','disabled')}</div>
+       <p class="tiny">같은 종류도 두 번 고를 수 있어요.</p>
+     </section>
+     <section class="box cargo">
+       <div class="label"><h2>내 보관함</h2>${handShortcut}${btn('view:'+owner,'구매 '+p.route.length+'곳 '+ico('arrow',14),'inline')}</div>
+       ${stocks(p)}
+       <p class="badgegoal">${d.every(Boolean)?'네 종류 완성 · 보너스 2점 획득':'할인 '+d.filter(Boolean).length+'/4종 · 모두 모으면 +2점'}</p>
+     </section>
+     <section class="box reserved">
+       ${btn('hand',ico('anchor',18)+'내 예약 '+p.hand.length+'/2 <span>'+(held?held+'곳 구매 가능':'보기')+'</span>'+ico('arrow',16),'handbtn',ai?'disabled':'')}
+       <div class="holds">${p.hand.map(id=>btn('card:'+id,art(id,'thumb')+'<span>'+C[id].name+'<small>'+(price(p,id).ok?'구매 가능':price(p,id).short+'개 부족')+'</small></span>','saved',ai?'disabled':'')).join('')}</div>
+       ${!p.hand.length?'<p class="tiny">항구를 눌러 예약하면 달빛 1개를 받아요.</p>':''}
+     </section>
     </aside>
    </div>
    ${shared||!storage?'<p class="tiny">이 창에서만 진행 중 · 새로고침하면 사라져요.</p>':''}
-   ${guided&&!ai?`<div class="hint">${ico('map',24)}<span><span>① 이웃한 자원 모으기</span> <span>② 비용을 내고 항구 열기</span> <span>③ 같은 기호를 이어 2점 더 받기</span></span>${btn('rules','방법 보기','inline')}${iconBtn('hide','안내 건너뛰기','x')}</div>`:''}
+   ${guided&&!ai?`<div class="hint">${ico('map',24)}<span>자원 두 개 모으기 → 항구 구매 → 다음부터 계속 할인</span>${btn('rules','방법 보기','inline')}${iconBtn('hide','안내 닫기','x')}</div>`:''}
  </div>`;
  if(reset)scrollTo(0,0);
-}
-function selectBead(i){
- if(!active())return;
- if(selection.includes(i))selection=selection.filter(k=>k!==i);
- else if(selection.length===1&&Math.abs(selection[0]-i)===1)selection.push(i);
- else selection=[i];
- drawSelection();
+ if(!ai){
+   const turn=/** @type {HTMLElement} */(app.querySelector('.turn'));
+   if(!last)hint(true);
+   turn.tabIndex=-1;turn.focus({preventScroll:true});
+ }
 }
 function drawSelection(){
- const two=selection.length===2,one=selection.length===1;
- document.querySelectorAll('.bead').forEach((el,i)=>{
-   el.setAttribute('aria-pressed',String(selection.includes(i)));
-   el.classList.toggle('next',one&&Math.abs(selection[0]-i)===1);
+ const count=selection.length;
+ app.querySelectorAll('.bin').forEach((el,i)=>{
+   const n=selection.filter(c=>c===i).length;
+   el.setAttribute('aria-pressed',String(n>0));el.querySelector('i').textContent=n?'×'+n:'';
+   el.classList.toggle('filled',n>0);
  });
- const last=s.round===ROUNDS;
- $('windlabel').textContent=two?(last?'마지막 차례에는 수집해도 점수가 오르지 않아요':'수집할 자원을 확인하세요'):one?'바로 옆 자원을 하나 더 고르세요':windPrompt();
- $('dock').innerHTML=selection.length?`<div class="confirm"><span>${selection.map(i=>orb(s.wind[i],29)).join(' ')}${two?'':' 옆 칸 선택'}</span>${btn('cancel','취소','soft')}${btn('collect','수집 확정','primary',two?'':'disabled')}</div>${two?returnNotice(sum(me().stock)+2):''}`:'';
+ const collect=/** @type {HTMLButtonElement} */(app.querySelector('[data-a=collect]'));
+ const cancel=/** @type {HTMLButtonElement} */(app.querySelector('[data-a=cancel]'));
+ collect.disabled=count!==2;cancel.disabled=!count;
+ collect.textContent='수집 확정 · '+count+'/2';
+ $('picktext').textContent=count?selection.map(i=>N[i]).join(' + ')+(count===1?' · 하나 더':''):'원하는 자원 2개 선택';
+}
+function choose(i){
+ if(selection.length===2){$('picktext').textContent='확정하거나 취소한 후 다시 골라요.';return;}
+ if(selection.includes(i)&&s.supply[i]===1){$('picktext').textContent=N[i]+' 1개 남음 · 다른 종류를 골라요.';return}
+ selection.push(i);drawSelection();tone([420+i*55]);
 }
 function openPort(id){
- if(!active()){
-   if(screen==='board'&&id>=0)popup('inspect',C[id].name,info(id));
-   return;
- }
+ if(!active())return;
  if(modal==='hand')remember(hand);
- const p=me(),q=id>=0?price(p,id):null;
- const best=id>=0&&preview(p,id,'L').delta>preview(p,id,'R').delta?'L':'R';
- details={id,side:best,pay:q?q.pay.slice():null,hold:id<0,index:-1};
- showPort();
-}
-function info(id){
- const c=C[id],q=price(own(),id);
- return `<div class="desc">${art(id,'mini')}<div><strong>${pair(c.a,c.b,26)} · ${c.points}점</strong><p>기본 비용 ${amounts(c.cost)}</p><p>할인 적용 ${amounts(q.need)}</p></div></div>`;
-}
-function showPort(){
- const {id,side,pay,hold,index}=details,p=me(),unknown=id<0, c=C[id], inHand=p.hand.includes(id);
- const last=s.round===ROUNDS;
- let html=unknown?'<p>맨 위 항구를 보지 않고 예약해요. 확정해야만 어떤 항구인지 알 수 있어요.</p>':info(id);
- if(hold){
-   html+='<h3>함께 받을 자원 하나를 고르세요</h3><div class="compactwind">'+s.wind.map((n,i)=>btn('take:'+i,orb(n,31),'bead',`aria-label="${i+1}번째 ${N[n]}" aria-pressed="${index===i}"`)).join('')+'</div>';
-   html+=last?'<p class="turnnote">마지막 차례예요. 지금 예약하면 이 항구를 열 기회가 없고 점수도 오르지 않아요.</p>':'<p>예약한 항구는 내 예약에서 나중에 열 수 있어요. 예약은 두 곳까지예요.</p>';
-   html+=returnNotice(sum(p.stock)+1);
-   html+='<div class="actions">'+btn(unknown?'close':'unhold','취소','soft')+btn('reserve','예약 확정','primary',index<0?'disabled':'')+'</div>';
- }else{
-   const q=price(p,id), t=preview(p,id,side);
-   if(!last)html+=`<p class="benefit">${orb(c.b,21)} 개항하면 다음부터 ${N[c.b]} 1개 할인</p>`;
-   if(p.route.length){
-     html+='<h3>내 항로에 놓을 위치</h3><div class="choices">'+['L','R'].map(k=>{
-       const tr=preview(p,id,k);
-       const A=k==='L'?c.b:C[p.route.at(-1)].b, B=k==='L'?C[p.route[0]].a:c.a;
-       return btn('side:'+k,`<span>${k==='L'?'왼쪽':'오른쪽'} ${sign(tr.delta)}점</span><span>${orb(A,20)}${orb(B,20)}${tr.linked?' 연결':''}</span>`,
-         'pick sidepick '+(k===side?'chosen':''),`aria-pressed="${k===side}"`);
-     }).join('')+'</div>';
-   }
-   const current=score(p.route).total;
-   html+=`<div class="forecast" role="status"><div><b>예상 점수 ${sign(t.delta)}점</b><strong>${current}점 → ${current+t.delta}점</strong></div>
-    <span>항구 +${c.points}점</span>${t.linked?' <span>· 연결 +2점</span>':''}${t.home?' <span>· 귀환 '+sign(t.home)+'점</span>':''}${t.linked?' <span>· 달빛 +1개</span>':''}
-    ${t.home<0?'<p class="turnnote">양 끝 기호가 달라져 귀환 보너스 3점이 사라져요.</p>':''}</div>`;
-   if(q.ok){
-     html+=`<div class="bill">지불 ${amounts(pay)}</div>`;
-     const rows=q.need.map((v,i)=>v&&p.stock[4]>q.pay[4]&&p.stock[i]?`<div class="swap"><span>${N[i]} 대신 달빛 ${v-pay[i]}개</span>${btn('wild:'+i+':-1',ico('minus',16),'icon',`aria-label="${N[i]} 대신 쓸 달빛 줄이기" ${pay[i]>=q.pay[i]?'disabled':''}`)}${btn('wild:'+i+':1',ico('plus',16),'icon',`aria-label="${N[i]} 대신 쓸 달빛 늘리기" ${!pay[i]||pay[4]>=p.stock[4]?'disabled':''}`)}</div>`:'').join('');
-     if(rows)html+=rows;
-     html+=returnNotice(sum(p.stock)-sum(pay)+Number(t.linked));
-   }else{
-     html+=`<div class="bill">${p.stock[4]?'달빛 사용 전 부족분':'부족한 자원'} ${amounts(q.need.map((v,i)=>Math.max(v-p.stock[i],0)))}</div><p>${p.stock[4]?'달빛 '+p.stock[4]+'개를 써도 ':''}${q.short}개 더 필요해요.</p>`;
-   }
-   html+='<div class="actions">'+(inHand?'':btn('hold',p.hand.length>=2?'예약 가득 참':'예약하기','soft',p.hand.length>=2?'disabled':''))+btn('build','개항 확정','primary',q.ok?'':'disabled')+'</div>';
- }
- const before=panel.scrollTop, prev=modal==='port'&&document.activeElement?.getAttribute('data-a');
- popup('port',unknown?'미지의 항구':c.name,html);
- if(prev){
-   panel.scrollTop=before;
-   if(!focusAction(prev)){
-     const [,color,delta]=prev.split(':');
-     const next=prev.startsWith('wild:')?'wild:'+color+':'+(-Number(delta)):hold?'take:0':'build';
-     focusAction(next)?.scrollIntoView({block:'nearest'});
-   }
- }
-}
-function returns(){
- const p=me(), excess=sum(p.stock)-LIMIT;
- const top=panel.scrollTop;
- const rows=p.stock.map((v,i)=>v?`<div class="swap">${orb(i)}<span>${N[i]} ${v}개</span>
- ${btn('drop:'+i+':-1',ico('minus',16),'icon',`aria-label="${N[i]} 반환 줄이기" ${drop[i]?'':'disabled'}`)}
- <strong>${drop[i]}</strong>
- ${btn('drop:'+i+':1',ico('plus',16),'icon',`aria-label="${N[i]} 반환 늘리기" ${drop[i]===v||sum(drop)===excess?'disabled':''}`)}</div>`:'').join('');
- const prev=modal==='return'&&document.activeElement?.getAttribute('data-a');
- popup('return','자원 '+excess+'개 반환',`<p>자원은 7개까지 보관할 수 있어요. 돌려놓을 자원을 고르세요.</p>${rows}
- ${btn('give','반환 확정 · '+sum(drop)+' / '+excess,'primary full',sum(drop)===excess?'':'disabled')}`,false);
- if(prev){
-   panel.scrollTop=top;
-   if(!focusAction(prev)){
-     const [,color,delta]=prev.split(':');
-     const next=sum(drop)===excess?'give':'drop:'+color+':'+(-Number(delta));
-     focusAction(next)?.scrollIntoView({block:'nearest'});
-   }
- }
+ const p=me(),c=C[id],q=price(p,id),t=preview(p,id),inHand=p.hand.includes(id);
+ const needed=q.missing.map((n,i)=>n?`${N[i]} ${n}개`:'').filter(Boolean).join(', ');
+ popup('port',c.name,`
+   <div class="example">${art(id,'mini')}<div><b>${TIERS[c.tier]} 항구 · ${ico('star',16)} ${c.points}점</b>
+   <p>원래 비용 ${amounts(c.cost)}</p>${q.saved?'<p>할인 적용 '+amounts(q.need)+'</p>':''}</div></div>
+   <div class="forecast"><div><b>구매하면 +${t.delta}점</b><strong>${t.total-t.delta}점 → ${t.total}점</strong></div>
+    <span>${orb(c.bonus,20)} ${N[c.bonus]} 영구 할인 +1</span>${t.bonus?' <span>· 네 종류 완성 +2점</span>':''}</div>
+   ${q.ok?`<div class="bill">실제 지불 ${amounts(q.pay)}</div>${q.pay[4]?'<p>부족한 '+needed+' 대신 달빛 '+q.pay[4]+'개를 써요.</p>':''}`:
+   `<div class="bill">부족한 자원 ${amounts(q.missing)}</div>
+    <p>${q.pay[4]?'달빛 '+q.pay[4]+'개를 쓰면 ':''}<b>${q.short}개</b> 더 필요해요.</p>`}
+   ${!inHand?`<p>${p.hand.length===2?'예약 자리가 가득 찼어요.':'예약하면 '+orb(4,19)+' 달빛 1개를 받고 내 차례가 끝나요.'}</p>`:''}
+   <div class="actions">${inHand?btn('close','돌아가기','soft'):btn('reserve','예약하기','soft',p.hand.length===2?'disabled':'')}
+   ${btn('buy',t.total>=s.config.goal&&q.ok?'구매 · 승리':'구매하기','primary',q.ok?'':'disabled')}</div>`);
 }
 function shield(){
  clearTimeout(timer);close();selection=[];screen='shield';app.className='veil';document.body.className='atsea';
- app.innerHTML=`<section class="cover">${mark}<p>${s.round} / ${ROUNDS} 라운드</p><h1>${esc(me().name)}</h1>
+ app.innerHTML=`<section class="cover">${mark}<p>${s.round}라운드 · 목표 ${s.config.goal}점</p><h1>${esc(me().name)}</h1>
  <p>선장에게 기기를 넘겨주세요.</p>${btn('unlock',ico('eye')+'내 차례 시작','primary full')}${btn('exit','홈으로','quiet')}</section>`;
  scrollTo(0,0);$('live').textContent='';
 }
 function result(){
  clearTimeout(timer);close();screen='result';app.className='veil';document.body.className='atsea';
- const sorted=rank(s),leaders=sorted.filter(x=>x.won);
- const why=leaders.length>1?'점수와 연결 횟수가 같아 함께 이겼어요.':sorted[0].total===sorted[1].total?'동점 중 연결 횟수가 가장 많아요.':'14라운드에서 가장 높은 점수를 얻었어요.';
- app.innerHTML=`<section class="cover result">${mark}<div class="eng">항해 완료</div><h1>${leaders.map(x=>esc(x.name)).join(' · ')} ${leaders.length>1?'공동 ':''}승리</h1>
- <p>${why}</p><div class="scores"><div><span>선장</span><span>항구</span><span>연결</span><span>귀환</span><span>합계</span></div>
- ${sorted.map(v=>btn('view:'+v.i,`<span>${esc(v.name)}</span><span>${v.ports}</span><span>${v.links*2}</span><span>${v.home}</span><b>${v.total}</b>`,v.won?'win':'')).join('')}</div>
- <p class="tiny">이름을 눌러 항로와 연결 횟수를 확인하세요.</p>
+ const sorted=rank(s),winner=sorted[0];
+ app.innerHTML=`<section class="cover result">${mark}<div class="eng">항해 완료</div><h1>${esc(winner.name)} 승리</h1>
+ <p>${s.round}라운드에 목표 ${s.config.goal}점에 먼저 도착했어요!</p>
+ <div class="scores"><div><span>선장</span><span>구매</span><span>항구</span><span>보너스</span><span>합계</span></div>
+ ${sorted.map(v=>btn('view:'+v.i,`<span>${esc(v.name)}</span><span>${v.count}곳</span><span>${v.ports}</span><span>${v.bonus}</span><b>${v.total}</b>`,v.won?'win':'')).join('')}</div>
+ <p class="tiny">선장을 누르면 구매한 항구와 할인을 볼 수 있어요.</p>
  ${btn('again','같은 설정으로 다시','primary full')}${btn('home','홈으로','quiet')}${btn('log','기록 보기','quiet')}${shared?btn('switch','사용자 전환 · 경기 지우기','secondary full'):''}</section>`;
  scrollTo(0,0);
 }
@@ -422,20 +396,20 @@ function resume(mask=true,reset=true){
  if(s.phase==='end'){result();return;}
  if(mask&&s.config.mode==='local'){shield();return;}
  board(reset);
- if(me().bot){timer=setTimeout(bot,s.phase==='return'?100:750);return;}
- if(s.phase==='return'){drop=zero();returns();}
+ if(me().bot)timer=setTimeout(bot,650);
 }
 function tools(message=''){
  const transfer=!shared&&storage;
  popup('tools','수업과 저장',`
    <p>현재 <b>${shared?'공용 기기':storage?'개인 기기':'이 창에서만 진행'}</b> · ${shared?'번호로 참여해요. 사용자 전환이나 새로고침 시 경기가 사라져요.':storage?'이 브라우저의 같은 사이트에 한 판만 저장해요. 별명에 실명을 쓰지 마세요.':'이 창을 닫거나 새로고침하면 지금 경기가 사라져요.'}</p>
-   <div class="choices">${btn('wide',wide?'큰 화면 끄기':'큰 화면 켜기','pick '+(wide?'chosen':''),'aria-pressed="'+wide+'"')}${btn('practice','기호 연결 연습','pick')}</div>
+   <div class="choices">${btn('wide',wide?'큰 화면 끄기':'큰 화면 켜기','pick '+(wide?'chosen':''),'aria-pressed="'+wide+'"')}${btn('practice','구매 연습','pick')}</div>
    <p>큰 화면은 글자와 버튼을 키워요. 지원하는 기기에서는 전체 화면으로 열려요.</p>
    <h3>공용 태블릿</h3>
    ${shared?btn('switch','사용자 전환 · 경기 지우기','primary full'):''}
    ${btn('mode',shared?'개인용으로 돌아가기':'공용 기기 켜기','secondary full',!storage?'disabled':'')}
    ${!storage?'<p>공용 설정을 바꿀 수 없어요. 이전 저장이 남아 있을 수 있으니 이 상태로 기기를 넘기지 마세요.</p>':''}
    ${!shared?`<h3>개인 경기 관리</h3>
+   ${legacy?'<p>이전 버전의 경기는 따로 보관하고 있어요. 이전 버전에서만 이어할 수 있어요.</p>'+btn('legacy','이전 버전 기록 백업 받기','soft full'):''}
    <p>${invalid?'기록이 손상됐어요. 다시 읽거나 이전 백업을 열어 보세요.':s?'백업 파일에 별명과 비공개 예약도 담겨요. 개인 기기에만 보관하세요.':'저장한 경기가 없어요. 경기 중 홈에 오면 백업할 수 있어요.'}</p>
    ${invalid?btn('reread','저장 다시 읽기','soft full'):''}
    <div class="choices">${btn('export','백업 받기','pick',s?'':'disabled')}${btn('import','백업 열기','pick',transfer?'':'disabled')}</div>
@@ -447,12 +421,13 @@ function toolNote(message){
  const note=$('toolnote');
  if(note){note.textContent=message;note.scrollIntoView({block:'nearest'});}
 }
-function download(){
- if(!s||shared)return;
+function download(previous=false){
+ const game=previous?legacy:s;
+ if(!game||shared)return;
  try{
    const link=document.createElement('a');
-   const url=URL.createObjectURL(new Blob([Archive.pack(s)],{type:'application/json'}));
-   link.href=url;link.download='moonroutes-round-'+s.round+'.json';link.click();
+   const url=URL.createObjectURL(new Blob([Archive.pack(game)],{type:'application/json'}));
+   link.href=url;link.download=previous?'moonroutes-v1.json':'moonroutes-round-'+s.round+'.json';link.click();
    setTimeout(()=>URL.revokeObjectURL(url),30000);toolNote('백업을 만들었어요. 다운로드한 파일을 확인하세요.');
  }catch{toolNote('백업을 만들지 못했어요. 브라우저의 다운로드 설정을 확인해 주세요.')}
 }
@@ -519,6 +494,7 @@ async function replaceRecord(next,message){
  locked=true;
  try{
    if(storage&&!await writeRecord(next))return;
+   if(Archive.shared(next)||shared)localStorage.removeItem(Archive.previous);
    if(!storage){s=null;invalid=false;}else load();
    home();announce(message);
  }catch{
@@ -531,6 +507,7 @@ function manage(key){
  case 'tools':tools();break;
  case 'wide':toggleWide();break;
  case 'export':download();break;
+ case 'legacy':download(true);break;
  case 'import':$('file').click();break;
  case 'reread':load();home();tools(invalid?'여전히 읽을 수 없어요. 다른 백업을 열어 보세요.':'다시 읽었어요.');break;
  case 'erase':
@@ -538,7 +515,7 @@ function manage(key){
    else ask('이 창에서 진행한 경기를 닫을까요? 브라우저에 이전 저장이 있으면 다시 열 때 나타나요.','이 창의 경기 닫기',()=>replaceRecord(null,'이 창의 경기를 닫았어요.'));
    break;
  case 'switch':ask('이전 모둠의 진행과 결과를 모두 지울까요? 다음 모둠도 공용으로 시작해요.','사용자 전환',()=>replaceRecord(Archive.marker(),'다음 모둠을 위한 준비가 끝났어요.'));break;
- case 'mode':ask(shared?'현재 경기가 사라지고 다음 경기부터 이 브라우저에 저장돼요. 개인용으로 바꿀까요?':'이 브라우저의 기존 경기가 지워지고, 다음 경기부터 별명과 결과를 저장하지 않아요. 필요한 기록은 먼저 백업하세요.',shared?'개인용으로 전환':'공용 기기 켜기',()=>replaceRecord(shared?null:Archive.marker(),shared?'개인용으로 전환했어요.':'공용 기기를 켰어요.'));break;
+ case 'mode':ask(shared?'현재 경기가 사라지고 다음 경기부터 이 브라우저에 저장돼요. 개인용으로 바꿀까요?':'이 브라우저의 기존 경기(이전 버전 포함)가 지워지고, 다음 경기부터 별명과 결과를 저장하지 않아요. 필요한 기록은 먼저 백업하세요.',shared?'개인용으로 전환':'공용 기기 켜기',()=>replaceRecord(shared?null:Archive.marker(),shared?'개인용으로 전환했어요.':'공용 기기를 켰어요.'));break;
  default:return false;
  }
  return true;
@@ -564,6 +541,8 @@ async function storeState(candidate,fresh=false){
  if(changed&&candidate.config.mode==='local')search=null;
  s=candidate;invalid=false;
  if(!fresh)guided=false;
+ const event=s.log[0];
+ if(!fresh&&s.config.mode==='ai'&&event.who===0&&s.phase!=='end'&&!event.text.endsWith('수집'))announce(event.text);
  tone(s.phase==='end'?[392,523,659,784,1046]:fresh?[392,523,784]:[523,659]);
  if(document.hidden&&s.config.mode==='local'&&s.phase!=='end'){locked=false;shield();return;}
  resume(changed,changed);
@@ -582,24 +561,20 @@ function bot(){
    if(performance.now()-t>3000)throw Error();
    storeState(Voyage.move(s,a));
  }catch{
-   if(v.phase==='turn')commit({kind:'sail',index:0});
-   else{
-     const amount=zero();let extra=sum(v.me.stock)-LIMIT;
-     v.me.stock.forEach((x,i)=>{amount[i]=Math.min(extra,x);extra-=amount[i]});
-     commit({kind:'drop',amount});
-   }
+   const picks=[];
+   for(const [i,n] of v.supply.entries())for(let k=0;k<n&&picks.length<2;k++)picks.push(i);
+   commit({kind:'take',picks});
  }
 }
 function goBack(toHome=false){
  if(locked)return;
  if(modal){
-   if(['return','unsaved'].includes(modal))return;
-   if(modal==='port'&&details.hold&&details.id!==-1){details.hold=false;showPort();return;}
+   if(modal==='unsaved')return;
    const parent=parents.pop();
    if(parent){parent.render();panel.scrollTop=parent.top;focusAction(parent.button);return;}
    close();return;
  }
- if(!toHome&&screen==='board'&&selection.length){const i=selection[0];selection=[];drawSelection();focusAction('wind:'+i,app);return;}
+ if(!toHome&&screen==='board'&&selection.length){const i=selection[0];selection=[];drawSelection();focusAction('pick:'+i,app);return;}
  if(screen==='board'||screen==='shield'){
    const note=storage&&!shared?'확정한 행동은 저장했어요. 홈에서 이어할 수 있어요.':'이 창을 닫거나 새로고침하기 전까지 이어할 수 있어요.';
    ask(note+(selection.length?' 아직 확정하지 않은 자원 선택은 취소돼요.':''),'홈으로',home);
@@ -613,6 +588,7 @@ function action(key,el){
    collapsed=!collapsed;$('secondary').hidden=collapsed;
    el.setAttribute('aria-expanded',String(!collapsed));return;
  }
+ if(a==='lessonPlay'){close();begin(baseConfig());return;}
  if(a==='practice'){practice(b||'start');return;}
  if(a==='sort'||a==='clear'){
    if(a==='sort'){search.oldest=!search.oldest;search.top=0;}else search=null;
@@ -650,25 +626,15 @@ function action(key,el){
  if(a==='view'){inspect(n);return;}
  if(a==='log'){recordList();return;}
  if(a==='hand'&&active()){hand();return;}
- if(a==='drop'){drop[n]+=k;returns();return;}
- if(a==='give'){commit({kind:'drop',amount:drop});return;}
- if(a==='card'){openPort(n);return;}
+ if(a==='card'){selectedId=n;openPort(n);return;}
  if(!active())return;
  switch(a){
- case 'wind':
-   tone([420+n*55]);selectBead(n);
-   if(selection.length===2&&el.matches(':focus-visible'))focusAction('collect',app);
-   break;
- case 'collect':if(selection.length===2)commit({kind:'sail',index:Math.min(...selection)});break;
- case 'cancel':{const first=selection[0];selection=[];drawSelection();focusAction('wind:'+first,app);break;}
- case 'mystery':openPort(-1);break;
- case 'hold':details.hold=true;showPort();break;
- case 'unhold':details.hold=false;showPort();break;
- case 'take':details.index=n;showPort();break;
- case 'reserve':commit({kind:'hold',id:details.id,index:details.index});break;
- case 'side':details.side=b;showPort();break;
- case 'wild':details.pay[n]-=k;details.pay[4]+=k;showPort();break;
- case 'build':commit({kind:'build',id:details.id,side:details.side,pay:details.pay});break;
+ case 'tip':hint(el.getAttribute('aria-pressed')!=='true');break;
+ case 'pick':choose(n);break;
+ case 'collect':if(selection.length===2)commit({kind:'take',picks:selection.slice()});break;
+ case 'cancel':{const i=selection[0];selection=[];drawSelection();focusAction('pick:'+i,app);break;}
+ case 'reserve':commit({kind:'hold',id:selectedId});break;
+ case 'buy':commit({kind:'buy',id:selectedId});break;
  case 'hide':guided=false;document.querySelector('.hint')?.remove();break;
  }
 }

@@ -1,227 +1,198 @@
-/* 달빛 항로 | deterministic game rules, no rendering or browser storage */
-const Voyage = (() => {
-  'use strict';
-  const ROUNDS = 14, LIMIT = 7, NAMES = ['파도', '바람', '햇살', '불꽃', '달빛'];
-  const sum = xs => xs.reduce((a,b)=>a+b,0);
-  const zero = () => [0,0,0,0,0];
-  const copy = x => JSON.parse(JSON.stringify(x));
-  const check = (ok, reason='지금은 이 행동을 할 수 없어요.') => { if (!ok) throw Error(reason); };
-  const seeds = ['하늘','여울','노을','구름','별빛','은하','새벽','비밀','푸른'];
-  const sites = ['천문대','등대','정원','왕궁','비행장','풍차','수정굴','꽃섬','아치교'];
-  // Twelve directed pairs of ports, each with five price patterns.
-  const cards=Array.from({length:60},(_,id)=>{
-    const a=Math.floor(id/15), b=(a+1+Math.floor(id/5)%3)%4, k=id%5;
-    const [x,y]=[0,1,2,3].filter(n=>n!==a&&n!==b);
-    const cost=[0,0,0,0], art=(id*7+1)%9;
-    for (const c of [[a,x],[a,a,y],[a,b,x,y],[a,a,a,b,x],[a,a,x,x,y,y]][k]) cost[c]++;
-    return {id,a,b,cost,art,points:[1,2,2,3,4][k],name:seeds[Math.floor(id/9)]+' '+sites[art]};
-  });
-  // Every random draw is committed with the state. Inspecting a card never draws.
-  function shuffle(s,xs){
-    for(let i=xs.length-1;i>0;i--){
-      s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;
-      const j=Math.floor(s.rng/4294967296*(i+1));
-      [xs[j],xs[i]]=[xs[i],xs[j]];
-    }
-    return xs;
-  }
-  function fill(s){
-    while(s.wind.length<7){
-      if(!s.bag.length) s.bag=shuffle(s,Array.from({length:16},(_,i)=>i%4));
-      s.wind.push(s.bag.pop());
-    }
-  }
-  function create(config, seed=Date.now()){
-    check(config.names.length>=2&&config.names.length<=4);
-    const seats=config.names.map((name,i)=>({name,bot:config.mode==='ai'&&i>0,stock:[0,0,0,0,1],hand:[],route:[]}));
-    const s={schema:1,config:copy(config),rng:seed>>>0,round:1,turn:config.first,phase:'turn',rev:0,
-      seats,wind:[],bag:[],log:[],market:[],deck:[]};
-    const ids=shuffle(s,cards.map(c=>c.id));
-    for(const k of [0,1,-1,-1,-1,-1]){
-      const i=ids.findIndex(id=>(k===-1||id%5===k)&&s.market.every(m=>cards[m].art!==cards[id].art));
-      s.market.push(ids.splice(i,1)[0]);
-    }
-    shuffle(s,s.market);
-    s.deck=ids;
-    fill(s);
-    return s;
-  }
-  function discount(p){
-    const d=[0,0,0,0];
-    for(const id of p.route)d[cards[id].b]++;
-    return d;
-  }
-  function price(p,id){
-    const d=discount(p), need=cards[id].cost.map((v,i)=>Math.max(0,v-d[i]));
-    const pay=need.map((v,i)=>Math.min(p.stock[i],v));
-    pay.push(sum(need)-sum(pay));
-    const short=Math.max(0,pay[4]-p.stock[4]);
-    return {need,pay,short,ok:short===0};
-  }
-  function score(route){
-    let ports=0,links=0;
-    route.forEach((id,i)=>{
-      ports+=cards[id].points;
-      if(i&&cards[route[i-1]].b===cards[id].a)links++;
-    });
-    const home=route.length>=3&&cards[route[0]].a===cards[route[route.length-1]].b?3:0;
-    return {ports,links,home,total:ports+links*2+home};
-  }
-  function preview(p,id,side){
-    const route=side==='L'?[id,...p.route]:[...p.route,id], old=score(p.route), next=score(route);
-    return {route,linked:next.links>old.links,delta:next.total-old.total,home:next.home-old.home};
-  }
-  function rank(s){
-    const r=s.seats.map((p,i)=>({name:p.name,i,...score(p.route)}))
-      .sort((a,b)=>b.total-a.total||b.links-a.links);
-    for (const p of r)p.won=p.total===r[0].total&&p.links===r[0].links;
-    return r;
-  }
-  function record(s,text) {
-    s.log.unshift({round:s.round,who:s.turn,text});
-    s.log.length=Math.min(s.log.length,20);
-  }
-  function next(s){
-    if(sum(s.seats[s.turn].stock)>LIMIT){s.phase='return';return;}
-    const t=(s.turn+1)%s.seats.length;
-    if(t===s.config.first){
-      if(s.round===ROUNDS){s.phase='end';return;}
-      s.round++;
-    }
-    s.turn=t;s.phase='turn';
-  }
-  function move(before,act){
-    check(before.phase!=='end' && before.rev===act.rev,'이미 처리한 차례예요.');
-    const s=copy(before), p=s.seats[s.turn], {kind,id,index,side}=act;
-    const payValid=xs=>Array.isArray(xs)&&xs.length===5&&xs.every((v,i)=>Number.isInteger(v)&&v>=0&&v<=p.stock[i]);
-    const takePort=()=>{
-      const j=s.market.indexOf(id);
-      check(j!==-1);
-      if(s.deck.length)s.market[j]=s.deck.pop();
-      else s.market.splice(j,1);
-    };
-    if(s.phase==='return'){
-      check(kind==='drop'&&payValid(act.amount)&&sum(act.amount)===sum(p.stock)-LIMIT);
-      p.stock=p.stock.map((v,i)=>v-act.amount[i]);
-      s.log[0].text+=' · '+sum(act.amount)+'개 반환';
-    }else if(kind==='sail'){
-      check(Number.isInteger(index)&&index>=0&&index<6);
-      const sm=s.wind.splice(index,2);
-      sm.forEach(c=>p.stock[c]++);fill(s);
-      record(s,sm.map(c=>NAMES[c]).join(' + ')+' 수집');
-    }else if(kind==='hold'){
-      check(p.hand.length<2,'예약은 두 곳까지 가능해요.');
-      check(Number.isInteger(index)&&index>=0&&index<7);
-      if(id===-1){ check(s.deck.length>0);p.hand.push(s.deck.pop()); }
-      else {takePort();p.hand.push(id);}
-      const color=s.wind.splice(index,1)[0];p.stock[color]++;fill(s);
-      record(s,(id===-1?'미지의 항구':'공개 항구')+' 예약 · '+NAMES[color]+' 수집');
-    }else if(kind==='build'){
-      check(Number.isInteger(id)&&(s.market.includes(id)||p.hand.includes(id)));
-      check(side==='L'||side==='R');
-      const {need}=price(p,id), pay=act.pay;
-      check(payValid(pay)&&sum(need)===sum(pay)&&need.every((x,i)=>pay[i]<=x),'지불할 자원을 다시 확인하세요.');
-      const t=preview(p,id,side);
-      if(p.hand.includes(id))p.hand.splice(p.hand.indexOf(id),1);else takePort();
-      p.route=t.route;p.stock=p.stock.map((v,i)=>v-pay[i]);
-      if(t.linked)p.stock[4]++;
-      record(s,cards[id].name+' 개항'+(t.linked?' · 연결 성공':'')+' ('+(t.delta>=0?'+':'')+t.delta+'점)');
-    }else check(false);
-    next(s);s.rev++;
-    return s;
-  }
-  function validate(s){
-    const integer=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
-    const list=(a,min,max)=>Array.isArray(a)&&integer(a.length,min,max);
-    check(s&&s.schema===1&&['end','return','turn'].includes(s.phase));
-    check(list(s.seats,2,4));
-    const count=s.seats.length, {first,mode,level,names}=s.config;
-    check(integer(first,0,count-1)&&integer(s.turn,0,count-1));
-    check(['ai','local'].includes(mode)&&['normal','easy'].includes(level)&&list(names,count,count));
-    check(integer(s.rng,0,4294967295)&&integer(s.round,1,ROUNDS));
-    const played=(s.round-1)*count+(s.turn-first+count)%count+(s.phase==='turn'?0:1);
-    if(s.phase==='end')check(played===count*ROUNDS);
-    check(integer(s.rev,played,played*2)&&list(s.log,Math.min(20,played),Math.min(20,played)));
-    s.log.forEach((entry,i)=>{
-      const pos=played-1-i;
-      check(entry.round===Math.floor(pos/count)+1&&entry.who===(first+pos)%count);
-      check(typeof entry.text==='string'&&entry.text.length>0&&entry.text.length<=120);
-    });
-    check(list(s.market,4,6)&&list(s.deck,0,54)&&(!s.deck.length||s.market.length===6));
-    const ids=[...s.market,...s.deck];
-    check(list(s.wind,7,7)&&list(s.bag,0,15)&&[...s.wind,...s.bag].every(v=>integer(v,0,3)));
-    s.seats.forEach((p,i)=>{
-      const actions=Math.floor(played/count)+Number((i-first+count)%count<played%count);
-      check(list(p.hand,0,2)&&list(p.route,0,ROUNDS)&&p.hand.length+p.route.length<=actions);
-      ids.push(...p.hand,...p.route);
-      check(list(p.stock,5,5)&&p.stock.every(v=>integer(v,0,LIMIT+2))&&sum(p.stock)<=LIMIT+2);
-      if(played===0)check(p.stock[4]===1);
-      check((sum(p.stock)>LIMIT)===(s.turn===i&&s.phase==='return'));
-      check(p.bot===(mode==='ai'&&i>0)&&p.name===names[i]);
-      check(typeof p.name==='string'&&p.name.trim().length>0&&p.name.length<=13);
-    });
-    check(ids.length===60&&new Set(ids).size===60&&ids.every(v=>Number.isInteger(v)&&cards[v]));
-    return s;
-  }
-  // The bot receives its own hand, visible cards, and other players' public routes only.
-  function view(s){
-    return {rev:s.rev,round:s.round,phase:s.phase,wind:[...s.wind],market:[...s.market],
-      me:copy(s.seats[s.turn]),others:s.seats.filter((_,i)=>i!==s.turn).map(p=>({route:[...p.route],stock:[...p.stock]})),
-      level:s.config.level};
-  }
-  function decide(v,random=Math.random){
-    const {me:p,rev,wind,market,others}=v;
-    const open=[...market,...p.hand], hard=v.level!=='easy', end=v.round===ROUNDS;
-    const needWeights=[0,0,0,0,9];
-    const options=[];
-    function offer(value,action){
-      options.push({value:value+random()*(hard?0.16:3.5),action:{rev,...action}});
-    }
-    const plans=open.map(id=>{
-      const q=price(p,id),c=cards[id];
-      const sides=(p.route.length?['L','R']:['R']).map(side=>({side,...preview(p,id,side)}));
-      const best=Math.max(...sides.map(t=>t.delta+(t.linked?1:0)));
-      const goal=(best+1)/(q.short+1);
-      q.need.forEach((n,i)=>{if(n>p.stock[i])needWeights[i]+=goal;});
-      return {q,c,id,sides,best};
-    });
-    if(v.phase==='return'){
-      const amount=zero();
-      for(let k=0;k<sum(p.stock)-LIMIT;k++){
-        const choices=amount.map((_,i)=>i).filter(i=>p.stock[i]>amount[i]);
-        choices.sort((a,b)=>needWeights[a]-needWeights[b]-(p.stock[a]-amount[a]-p.stock[b]+amount[b])*0.3);
-        amount[choices[0]]++;
-      }
-      return {rev,kind:'drop',amount};
-    }
-    for(const plan of plans){
-      const {q,c,id,sides,best}=plan;
-      if(q.ok){
-        for(const t of sides){
-          const demand=plans.filter(x=>x.id!==id&&x.q.need[c.b]>0).length;
-          const val=end&&hard?t.delta*10+(t.linked?2:0):
-            4.6+t.delta*1.48+(t.linked?1.85:0)+demand*0.28-sum(q.pay)*0.23;
-          offer(val,{kind:'build',id,side:t.side,pay:q.pay});
-        }
-      }else if(!end&&market.includes(id)&&p.hand.length<2&&q.short<=2){
-        const threat=hard&&others.some(other=>price(other,id).ok);
-        for(const [index,color] of wind.entries())if(q.need[color]>p.stock[color]){
-          offer(0.5+best/(q.short+0.35)+(threat?1.4:0),{kind:'hold',id,index});
-        }
-      }
-    }
-    for(let i=0;i<6;i++){
-      const tmp={route:p.route,stock:p.stock.slice()};
-      tmp.stock[wind[i]]++;tmp.stock[wind[i+1]]++;
-      const scores=plans.map(({id,q,best})=>{
-        const missing=price(tmp,id).short;
-        return (q.short-missing)*0.6+(q.short>0?(best+1.2)/(1+missing)*0.86:0);
-      }).sort((a,b)=>b-a);
-      const value=end?0:(scores[0]||0)+(scores[1]||0)*0.25-Math.max(0,sum(tmp.stock)-LIMIT)*1.3;
-      offer(value,{kind:'sail',index:i});
-    }
-    return options.sort((a,b)=>b.value-a.value)[0].action;
-  }
-  return {cards,ROUNDS,LIMIT,NAMES,sum,zero,create,price,preview,score,rank,move,validate,discount,view,decide};
+/* 달빛 항로 2.0 · 비용, 할인, 판정과 AI. DOM이나 저장소에 접근하지 않는다. */
+const Voyage=(()=>{
+ 'use strict';
+ const NAMES=['파도','바람','햇살','불꽃','달빛'];
+ const TIERS=['초급','중급','고급'], GOALS=[8,12,20], LEVELS=['starter','easy','normal','hard'];
+ const sum=xs=>xs.reduce((a,b)=>a+b,0);
+ const zero=()=>[0,0,0,0,0];
+ const copy=value=>JSON.parse(JSON.stringify(value));
+ const check=(ok,reason='지금은 이 행동을 할 수 없어요.')=>{if(!ok)throw Error(reason)};
+ const names=['하늘','여울','노을','구름','별빛','은하','새벽','비밀','푸른','모래','달빛','바다','무지개','수정','아침','황혼','바람','봄날','하얀','여름','겨울','산호'];
+ const sites=['천문대','등대','정원','왕궁','비행장','풍차','수정굴','꽃섬','아치교'];
+ // 한 명이 저렴한 항구만 사도 마지막까지 각 단계의 공개 항구를 세 곳씩 유지한다.
+ const sizes=[96,60,36];
+ const cards=Array.from({length:sum(sizes)},(_,id)=>{
+   const tier=id<96?0:id<156?1:2;
+   const k=id-[0,96,156][tier], bonus=k%4, variant=Math.floor(k/4);
+   const colors=[1,2,3].map(i=>(bonus+i)%4);
+   const a=colors[variant%3],b=colors[(variant+1)%3],c=colors[(variant+2)%3];
+   const cost=[0,0,0,0],extra=variant%2;
+   if(tier===0){cost[a]=1+Number(variant%4===3);cost[b]=1}
+   if(tier===1){cost[a]=2;cost[b]=1+extra;cost[c]=1}
+   if(tier===2){cost[a]=3;cost[b]=2+extra;cost[c]=2}
+   const art=(id*7+1)%9;
+   return {id,tier,art,bonus,cost,points:tier===0?1:tier*2+extra,name:names[Math.floor(id/9)]+' '+sites[art]};
+ });
+ function shuffle(xs,rand){
+   for(let i=xs.length-1;i>0;i--){
+     const j=Math.floor(rand()*(i+1));
+     [xs[i],xs[j]]=[xs[j],xs[i]];
+   }
+   return xs;
+ }
+ function refill(s,tier,slot,first=false){
+   const deck=s.decks[tier],rest=s.market.filter((_,i)=>i!==slot).map(id=>cards[id]);
+   const used=rest.filter(c=>c.tier===tier);
+   let best=0,index=0;
+   for(let i=0;i<deck.length;i++){
+     const c=cards[deck[i]];
+     const value=1+Number(!rest.some(x=>x.art===c.art))*4+
+       Number(!used.some(x=>x.bonus===c.bonus))*2+Number(!used.some(x=>x.cost.join()===c.cost.join()))+
+       Number(first&&sum(c.cost)===2)*8;
+     if(value>best){best=value;index=i}
+     if(best===(first?16:8))break;
+   }
+   check(deck.length>0);
+   s.market[slot]=deck.splice(index,1)[0];
+ }
+ function create(config,seed=Date.now()){
+   let rng=seed>>>0;
+   const rand=()=>{rng=(Math.imul(rng,1664525)+1013904223)>>>0;return rng/4294967296};
+   const seats=config.names.map((name,i)=>({name,bot:config.mode==='ai'&&i>0,stock:zero(),hand:[],route:[]}));
+   const s={schema:2,config:copy(config),round:1,turn:config.first,phase:'turn',rev:0,seats,
+     supply:Array(4).fill(seats.length+1),market:[],log:[],
+     decks:TIERS.map((_,t)=>shuffle(cards.filter(c=>c.tier===t).map(c=>c.id),rand))};
+   for(let i=0;i<9;i++)refill(s,Math.floor(i/3),i,i<2);
+   return validate(s);
+ }
+ function discount(p){
+   const d=[0,0,0,0];
+   for(const id of p.route)d[cards[id].bonus]++;
+   return d;
+ }
+ function score(route){
+   const ports=sum(route.map(id=>cards[id].points));
+   const bonus=new Set(route.map(id=>cards[id].bonus)).size===4?2:0;
+   return {ports,bonus,total:ports+bonus};
+ }
+ function price(p,id){
+   const d=discount(p),cost=cards[id].cost;
+   const need=cost.map((n,i)=>Math.max(0,n-d[i]));
+   const pay=need.map((n,i)=>Math.min(n,p.stock[i]));
+   const missing=need.map((n,i)=>n-pay[i]);
+   pay.push(Math.min(sum(missing),p.stock[4]));
+   const short=sum(missing)-pay[4];
+   return {need,pay,missing,short,ok:short===0,saved:sum(cost)-sum(need)};
+ }
+ function preview(p,id){
+   const old=score(p.route),after=score([...p.route,id]);
+   return {delta:after.total-old.total,bonus:after.bonus-old.bonus,total:after.total};
+ }
+ function rank(s){
+   const rows=s.seats.map((p,i)=>({name:p.name,i,...score(p.route),count:p.route.length,won:false})).sort((a,b)=>b.total-a.total);
+   rows[0].won=s.phase==='end';
+   return rows;
+ }
+ function move(before,act){
+   check(before.phase==='turn'&&act.rev===before.rev,'이미 끝난 차례예요.');
+   const s=copy(before),p=s.seats[s.turn],{kind,id}=act;
+   let text='';
+   if(kind==='take'){
+     check(Array.isArray(act.picks)&&act.picks.length===2,'자원 두 개를 골라 주세요.');
+     for(const i of act.picks){
+       check(Number.isInteger(i)&&i>=0&&i<4&&s.supply[i]>0,'저장소에 남은 자원을 선택해 주세요.');
+       s.supply[i]--;p.stock[i]++;
+     }
+     text=act.picks.map(i=>NAMES[i]).join(' + ')+' 수집';
+   }else{
+     const slot=s.market.indexOf(id),own=p.hand.indexOf(id);
+     check(Number.isInteger(id)&&(slot>=0||own>=0),'지금 선택할 수 없는 항구예요.');
+     if(kind==='hold'){
+       check(slot>=0&&p.hand.length<2,'예약은 두 곳까지 가능해요.');
+       p.hand.push(id);p.stock[4]++;text='항구 예약 · 달빛 +1';
+     }else{
+       check(kind==='buy');
+       const q=price(p,id),t=preview(p,id),c=cards[id];
+       check(q.ok,'자원이 더 필요해요.');
+       p.stock=p.stock.map((n,i)=>n-q.pay[i]);p.route.push(id);
+       if(own>=0)p.hand.splice(own,1);
+       text=c.name+' 구매 · '+NAMES[c.bonus]+' 할인 +1 · '+(t.bonus?'네 종류 완성 · ':'')+'+'+t.delta+'점';
+     }
+     if(slot>=0)refill(s,cards[id].tier,slot);
+   }
+   s.log.unshift({round:s.round,who:s.turn,text});s.log.length=Math.min(20,s.log.length);s.rev++;
+   if(score(p.route).total>=s.config.goal){s.phase='end';return s}
+   s.turn=(s.turn+1)%s.seats.length;
+   if(s.turn===s.config.first){s.round++;s.supply.fill(s.seats.length+1)}
+   return s;
+ }
+ function validate(s){
+   const integer=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b;
+   const list=(a,min,max=min)=>Array.isArray(a)&&integer(a.length,min,max);
+   const keys=(o,names)=>o&&Object.keys(o).sort().join(' ')===names;
+   check(keys(s,'config decks log market phase rev round schema seats supply turn')&&s.schema===2);
+   check(list(s.seats,2,4)&&keys(s.config,'first goal level mode names'));
+   const n=s.seats.length,{first,mode,level,names,goal}=s.config,end=s.phase==='end';
+   check((end||s.phase==='turn')&&integer(s.rev,Number(end),1000000)&&integer(first,0,n-1));
+   check(GOALS.includes(goal)&&LEVELS.includes(level)&&['ai','local'].includes(mode)&&list(names,n));
+   const pos=s.rev-Number(end);
+   check(s.turn===(first+pos)%n&&s.round===1+Math.floor(pos/n));
+   check(list(s.supply,4)&&s.supply.every(x=>integer(x,0,n+1)));
+   const used=4*(n+1)-sum(s.supply);
+   check(used%2===0&&used<=2*(pos%n+Number(end)));
+   check(list(s.market,9)&&list(s.decks,3)&&list(s.log,Math.min(20,s.rev)));
+   const valid=id=>integer(id,0,cards.length-1);
+   const ids=[...s.market];
+   check(ids.every((id,i)=>valid(id)&&cards[id].tier===Math.floor(i/3)));
+   s.decks.forEach((deck,i)=>{
+     check(list(deck,0,sizes[i]-3)&&deck.every(id=>valid(id)&&cards[id].tier===i));ids.push(...deck);
+   });
+   s.seats.forEach((p,i)=>{
+     check(keys(p,'bot hand name route stock')&&typeof p.name==='string'&&p.name.trim()&&p.name.length<=13);
+     check(p.name===names[i]&&p.bot===(mode==='ai'&&i>0));
+     const actions=Math.floor(s.rev/n)+Number((i-first+n)%n<s.rev%n);
+     check(list(p.hand,0,2)&&list(p.route,0,goal)&&p.hand.length+p.route.length<=actions);
+     check(list(p.stock,5)&&p.stock.every(x=>integer(x,0,actions*2))&&p.stock[4]<=p.route.length+p.hand.length);
+     check(sum(p.stock)<=2*(actions-p.route.length)-p.hand.length);
+     check([...p.route,...p.hand].every(valid));ids.push(...p.route,...p.hand);
+     check((score(p.route).total>=goal)===(end&&s.turn===i));
+     if(end&&s.turn===i)check(score(p.route.slice(0,-1)).total<goal);
+   });
+   check(ids.length===cards.length&&new Set(ids).size===cards.length);
+   s.log.forEach((row,i)=>{
+     const action=s.rev-1-i;
+     check(keys(row,'round text who')&&row.who===(first+action)%n&&row.round===1+Math.floor(action/n));
+     check(typeof row.text==='string'&&row.text.length>0&&row.text.length<=120);
+   });
+   return s;
+ }
+ // AI는 각자 자신의 예약과 공개된 자원·항구만 본다.
+ function view(s){
+   return {rev:s.rev,level:s.config.level,goal:s.config.goal,market:[...s.market],supply:[...s.supply],me:copy(s.seats[s.turn]),
+     others:s.seats.filter((_,i)=>i!==s.turn).map(p=>({route:[...p.route],stock:[...p.stock]}))};
+ }
+ function plan(v,random=Math.random){
+   const {me:p,rev,market,others,level,goal}=v;
+   const hard=level==='hard',smart=hard||level==='normal',starter=level==='starter';
+   const available=[...p.hand,...market];
+   const deals=available.map(id=>{
+     const c=cards[id],q=price(p,id),t=preview(p,id);
+     const demand=smart?available.filter(x=>cards[x].cost[c.bonus]>discount(p)[c.bonus]).length:0;
+     const rival=hard&&market.includes(id)&&others.some(o=>price(o,id).ok&&preview(o,id).total>=goal);
+     const rating=starter?-c.tier*6-sum(q.need)+random()*2:!smart?c.points+random()*2:
+       t.delta*2+demand*(hard?.36:.22)-sum(q.pay)*.32+(rival?8:0)+(t.total>=goal?60:0);
+     return {id,c,q,rating,rival};
+   });
+   const chosen=deals.filter(x=>x.q.ok).sort((a,b)=>b.rating-a.rating)[0];
+   // 입문 AI는 비축분을 천천히 모아 초보자에게 다음 구매를 준비할 시간을 준다.
+   const saveFirst=starter&&chosen&&sum(p.stock)<3&&random()<.64;
+   if(chosen&&!saveFirst)return {rev,kind:'buy',id:chosen.id};
+   if(hard&&p.hand.length<2){
+     const threat=deals.find(x=>x.rival&&x.q.short<=3);
+     if(threat)return {rev,kind:'hold',id:threat.id};
+   }
+   deals.sort((a,b)=>b.rating-a.rating+(a.q.short-b.q.short)*(smart?4:3));
+   const wish=deals[0],pool=[...v.supply],picks=[];
+   for(const d of deals){
+     for(let i=0;i<4;i++){
+       let need=d.q.missing[i]-picks.filter(x=>x===i).length;
+       while(need>0&&pool[i]>0&&picks.length<2){picks.push(i);pool[i]--;need--}
+     }
+     if(picks.length===2)break;
+   }
+   while(picks.length<2){const i=pool.indexOf(Math.max(...pool));picks.push(i);pool[i]--}
+   return {rev,kind:'take',picks,target:wish.id};
+ }
+ return {NAMES,TIERS,GOALS,LEVELS,cards,sum,zero,price,discount,preview,score,rank,create,move,validate,view,decide:plan};
 })();
 if(typeof module!=='undefined')module.exports=Voyage;

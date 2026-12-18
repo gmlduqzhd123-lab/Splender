@@ -2,7 +2,7 @@
   "id": "/Splender/",
   "name": "달빛 항로 · 하늘섬 전략 보드게임",
   "short_name": "달빛 항로",
-  "description": "자원을 모아 하늘섬을 잇고 점수를 얻는 2~4인 전략 보드게임",
+  "description": "자원을 두 개씩 모아 항구를 사고 할인을 쌓는 2~4인 전략 보드게임",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",
