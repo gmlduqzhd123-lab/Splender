@@ -104,7 +104,7 @@ function home(){
   clearTimeout(timer);close();resetPrivate();screen='home';locked=false;selection=[];
   app.className='home';document.body.className='lobby';
   const resume=s&&s.phase!=='end';
-  app.innerHTML=`<div class="soundtop">${btn('tools',ico('tune',17)+(shared?'공용 기기':'수업·저장'),'toolmenu')}${titleSound()}</div>
+  app.innerHTML=`<div class="soundtop">${btn('tools',ico('tune',17)+(shared?'공용 기기':'수업·저장'),'toolmenu')}<button class="toolmenu" data-ys-install>📲 <span class="ys-w">앱 </span>설치</button><button class="toolmenu" data-qr aria-label="QR 코드로 접속">📱 QR</button>${titleSound()}</div>
   <section class="welcome">${mark}
   <h1>달빛 항로</h1><div class="eng">MOONLIT VOYAGES</div>
   <p>자원을 모아 하늘섬을 잇고 점수를 얻어요.</p>
@@ -116,7 +116,8 @@ function home(){
     ${s&&s.phase==='end'?btn('result','지난 결과 보기','quiet'):''}
     ${shared?btn('switch','사용자 전환 · 경기 지우기','quiet'):''}
   </div>${shared?'<p class="warn">공용 기기 · 새로고침하면 경기가 사라져요.</p>':''}${!storage||invalid?`<p class="warn" role="alert">${invalid?'저장 기록을 읽지 못했어요. 원본을 보존했어요. 수업·저장에서 다시 확인하세요.':'저장 공간을 사용할 수 없어 이번 창에서만 진행합니다.'}</p>`:''}
-  </section><div class="footnote">${ico('users',16)} 2~4인 <i></i> ${ico('time',16)} 약 10~20분 <i></i> ${ico('flag',16)} 14라운드</div>`;
+  </section><div class="footnote">${ico('users',16)} 2~4인 <i></i> ${ico('time',16)} 약 10~20분 <i></i> ${ico('flag',16)} 14라운드</div>
+  <p class="ys-credit">© 2026 엽쌤. All rights reserved. · <a href="https://gmlduqzhd123-lab.github.io/YScode/">엽쌤의 다른 앱 보기 →</a></p>`;
   scrollTo(0,0);
 }
 const choices=(field,arr,val)=>`<div class="choices">${arr.map(([key,label])=>btn('set:'+field+':'+key,label,'pick '+(key==val?'chosen':''),'aria-pressed="'+(key==val)+'"')).join('')}</div>`;
