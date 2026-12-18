@@ -166,6 +166,28 @@ input::placeholder{color:#a6b9cc}
 .rline{padding:9px 0;border-bottom:1px solid var(--line);gap:8px}
 .rline .pair{margin-left:auto}
 .rline small,.logline small{display:block}
+.rline small span{color:var(--sea);white-space:nowrap}
+.rline .pair{flex:none}
+.rline>div{min-width:0}
+.pick.sidepick{flex-direction:column;gap:4px;padding-block:8px}
+.sidepick span:last-child{display:inline-flex;align-items:center;gap:4px;font-size:13px}
+.forecast{font-size:14px;line-height:1.65;color:var(--muted);margin:12px 0}
+.forecast>div{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:2px 12px;font-size:16px}
+.forecast>div strong{color:var(--ink)}
+.forecast>span{white-space:nowrap}
+.turnnote,dialog .turnnote{margin:7px 0 0;color:var(--warning);font-size:14px;line-height:1.5}
+.wind .turnnote{text-align:center;padding-inline:7px}
+.wide .forecast,.wide .turnnote{font-size:16px}
+@media(max-width:375px){
+ .rline .thumb{width:43px;height:38px}
+ .forecast>div{font-size:15px}
+}
+@media(max-height:480px) and (orientation:landscape){
+ dialog{max-height:96dvh;padding-block:10px 12px}
+ dialog .modalhead{margin-bottom:5px}
+ .swap{min-height:46px}
+ .actions{margin-top:10px}
+}
 .logline{border-bottom:1px solid var(--line);padding-bottom:10px}
 @media(hover:hover){
 button:not(:disabled):hover{filter:brightness(1.13)}

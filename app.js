@@ -173,13 +173,17 @@ function ends(p){
  return r.length?`<div class="ends">${orb(C[r[0]].a,29)}<i></i>${ico('ship',22)} ${r.length}곳<i></i>${orb(C[r.at(-1)].b,29)}</div>`:'<div class="ends empty">첫 항구를 열어 보세요</div>';
 }
 function routeList(p){
- return p.route.map((id,i)=>`<div class="rline">${art(id,'thumb')}<div>${esc(C[id].name)}<small>${i&&C[p.route[i-1]].b===C[id].a?'연결 +2점':'항구 '+C[id].points+'점'}</small></div>${pair(C[id].a,C[id].b)}</div>`).join('');
+ return p.route.map((id,i)=>{
+   const c=C[id],linked=i>0&&C[p.route[i-1]].b===c.a;
+   return `<div class="rline">${art(id,'thumb')}<div>${esc(c.name)}<small>항구 ${c.points}점${linked?' <span>· 연결 +2점</span>':''}</small></div>${pair(c.a,c.b)}</div>`;
+ }).join('');
 }
 function inspect(i){
  const p=s.seats[i];
- popup('inspect',esc(p.name)+'의 항로',`<p>${score(p.route).total}점 · ${score(p.route).links}번 연결 · 예약 ${p.hand.length}곳 · 보유 자원과 할인</p>
+ const v=score(p.route);
+ popup('inspect',esc(p.name)+'의 항로',`<p>총 ${v.total}점 · ${v.links}번 연결 · 예약 ${p.hand.length}곳 · 보유 자원과 할인</p>
  ${stocks(p)}${summary(p)}${ends(p)}${routeList(p)}
- <p>맞닿은 기호가 같으면 연결 +2점, 세 곳 이상에서 양 끝이 같으면 귀환 +3점이에요.</p>`);
+ <p>${v.home?'항구가 세 곳 이상이고 양 끝이 같아 귀환 3점을 받았어요.':'맞닿은 기호가 같으면 연결 +2점, 세 곳 이상에서 양 끝이 같으면 귀환 +3점이에요.'}</p>`);
 }
 function logRows(log,seats,filter){
  const term=filter.term.trim().toLocaleLowerCase('ko');
@@ -244,6 +248,18 @@ function card(id,p){
    <span class="cost"><span class="sr">필요한 자원</span>${amounts(q.need)}${q.ok?'<b><span class="sr">개항 </span>가능</b>':'<span class="sr">자원 '+q.short+'개 부족</span>'}</span>`,
    'port '+(q.ok?'afford':''));
 }
+function windPrompt(){
+ if(me().bot)return 'AI가 차례를 마칠 때까지 기다려 주세요';
+ if(s.round===ROUNDS){
+   const p=me(),available=[...s.market,...p.hand].filter(id=>price(p,id).ok).length;
+   return available?'마지막 차례 · 열 수 있는 항구 '+available+'곳':'마지막 차례 · 열 수 있는 항구가 없어요';
+ }
+ return '이웃한 자원 2개를 고르세요';
+}
+function returnNotice(total){
+ const excess=total-LIMIT;
+ return excess>0?`<p class="turnnote">자원이 ${total}개가 돼요. 확정 후 ${excess}개를 돌려주세요.</p>`:'';
+}
 function board(reset=false){
  screen='board';document.body.className='atsea';app.className='sea';
  const p=own(), current=me(),ai=current.bot, r=s.round, last=s.log[0],owner=s.seats.indexOf(p);
@@ -263,7 +279,7 @@ function board(reset=false){
    <div class="pocket">${btn('view:'+owner,p.stock.map((v,i)=>'<span>'+orb(i,20)+v+'</span>').join(''),'pstock','title="내 자원과 할인, 항로 보기"')}${btn('hand','내 예약 '+p.hand.length,'handbtn',ai?'disabled':'')}</div>
    <div class="board">
     <section class="ocean">
-     <div class="wind box"><div class="label"><h2>바람길</h2><span id="windlabel" role="status">이웃한 자원 2개를 고르세요</span></div>
+     <div class="wind box"><div class="label"><h2>바람길</h2><span id="windlabel" role="status">${windPrompt()}</span></div>
       <div class="windrow">${s.wind.map((c,i)=>btn('wind:'+i,orb(c,44),'bead',`aria-pressed="false" aria-label="${i+1}번째 ${N[c]}" ${ai?'disabled':''}`)).join('')}</div>
       <div id="dock"></div>
      </div>
@@ -300,8 +316,9 @@ function drawSelection(){
    el.setAttribute('aria-pressed',String(selection.includes(i)));
    el.classList.toggle('next',one&&Math.abs(selection[0]-i)===1);
  });
- $('windlabel').textContent=two?'수집할 자원을 확인하세요':one?'바로 옆 자원을 하나 더 고르세요':'이웃한 자원 2개를 고르세요';
- $('dock').innerHTML=selection.length?`<div class="confirm"><span>${selection.map(i=>orb(s.wind[i],29)).join(' ')}${two?'':' 옆 칸 선택'}</span>${btn('cancel','취소','soft')}${btn('collect','수집 확정','primary',two?'':'disabled')}</div>`:'';
+ const last=s.round===ROUNDS;
+ $('windlabel').textContent=two?(last?'마지막 차례에는 수집해도 점수가 오르지 않아요':'수집할 자원을 확인하세요'):one?'바로 옆 자원을 하나 더 고르세요':windPrompt();
+ $('dock').innerHTML=selection.length?`<div class="confirm"><span>${selection.map(i=>orb(s.wind[i],29)).join(' ')}${two?'':' 옆 칸 선택'}</span>${btn('cancel','취소','soft')}${btn('collect','수집 확정','primary',two?'':'disabled')}</div>${two?returnNotice(sum(me().stock)+2):''}`:'';
 }
 function openPort(id){
  if(!active()){
@@ -320,38 +337,52 @@ function info(id){
 }
 function showPort(){
  const {id,side,pay,hold,index}=details,p=me(),unknown=id<0, c=C[id], inHand=p.hand.includes(id);
+ const last=s.round===ROUNDS;
  let html=unknown?'<p>맨 위 항구를 보지 않고 예약해요. 확정해야만 어떤 항구인지 알 수 있어요.</p>':info(id);
  if(hold){
    html+='<h3>함께 받을 자원 하나를 고르세요</h3><div class="compactwind">'+s.wind.map((n,i)=>btn('take:'+i,orb(n,31),'bead',`aria-label="${i+1}번째 ${N[n]}" aria-pressed="${index===i}"`)).join('')+'</div>';
-   html+='<p>예약한 항구는 내 예약에서 나중에 열 수 있어요. 예약은 두 곳까지예요.</p>';
+   html+=last?'<p class="turnnote">마지막 차례예요. 지금 예약하면 이 항구를 열 기회가 없고 점수도 오르지 않아요.</p>':'<p>예약한 항구는 내 예약에서 나중에 열 수 있어요. 예약은 두 곳까지예요.</p>';
+   html+=returnNotice(sum(p.stock)+1);
    html+='<div class="actions">'+btn(unknown?'close':'unhold','취소','soft')+btn('reserve','예약 확정','primary',index<0?'disabled':'')+'</div>';
  }else{
    const q=price(p,id), t=preview(p,id,side);
-   html+=`<p class="benefit">${orb(c.b,21)} 개항하면 다음부터 ${N[c.b]} 1개 할인</p>`;
+   if(!last)html+=`<p class="benefit">${orb(c.b,21)} 개항하면 다음부터 ${N[c.b]} 1개 할인</p>`;
    if(p.route.length){
      html+='<h3>내 항로에 놓을 위치</h3><div class="choices">'+['L','R'].map(k=>{
        const tr=preview(p,id,k);
        const A=k==='L'?c.b:C[p.route.at(-1)].b, B=k==='L'?C[p.route[0]].a:c.a;
-       return btn('side:'+k,(k==='L'?'왼쪽':'오른쪽')+orb(A,20)+orb(B,20)+(tr.linked?' +2':''),
-         'pick '+(k===side?'chosen':''),`aria-pressed="${k===side}"`);
+       return btn('side:'+k,`<span>${k==='L'?'왼쪽':'오른쪽'} ${sign(tr.delta)}점</span><span>${orb(A,20)}${orb(B,20)}${tr.linked?' 연결':''}</span>`,
+         'pick sidepick '+(k===side?'chosen':''),`aria-pressed="${k===side}"`);
      }).join('')+'</div>';
    }
-   html+=`<p><b>예상 점수 ${sign(t.delta)}점</b>${t.linked?' · 연결 +2점, 달빛 +1개':''}${t.home?' · 귀환 '+sign(t.home)+'점':''}</p>`;
+   const current=score(p.route).total;
+   html+=`<div class="forecast" role="status"><div><b>예상 점수 ${sign(t.delta)}점</b><strong>${current}점 → ${current+t.delta}점</strong></div>
+    <span>항구 +${c.points}점</span>${t.linked?' <span>· 연결 +2점</span>':''}${t.home?' <span>· 귀환 '+sign(t.home)+'점</span>':''}${t.linked?' <span>· 달빛 +1개</span>':''}
+    ${t.home<0?'<p class="turnnote">양 끝 기호가 달라져 귀환 보너스 3점이 사라져요.</p>':''}</div>`;
    if(q.ok){
      html+=`<div class="bill">지불 ${amounts(pay)}</div>`;
-     const rows=q.need.map((v,i)=>v&&p.stock[4]&&p.stock[i]?`<div class="swap"><span>${N[i]} 대신 달빛 ${v-pay[i]}개</span>${btn('wild:'+i+':-1',ico('minus',16),'icon',`aria-label="${N[i]} 대신 쓸 달빛 줄이기" ${pay[i]>=q.pay[i]?'disabled':''}`)}${btn('wild:'+i+':1',ico('plus',16),'icon',`aria-label="${N[i]} 대신 쓸 달빛 늘리기" ${!pay[i]||pay[4]>=p.stock[4]?'disabled':''}`)}</div>`:'').join('');
+     const rows=q.need.map((v,i)=>v&&p.stock[4]>q.pay[4]&&p.stock[i]?`<div class="swap"><span>${N[i]} 대신 달빛 ${v-pay[i]}개</span>${btn('wild:'+i+':-1',ico('minus',16),'icon',`aria-label="${N[i]} 대신 쓸 달빛 줄이기" ${pay[i]>=q.pay[i]?'disabled':''}`)}${btn('wild:'+i+':1',ico('plus',16),'icon',`aria-label="${N[i]} 대신 쓸 달빛 늘리기" ${!pay[i]||pay[4]>=p.stock[4]?'disabled':''}`)}</div>`:'').join('');
      if(rows)html+=rows;
+     html+=returnNotice(sum(p.stock)-sum(pay)+Number(t.linked));
    }else{
-     html+=`<div class="bill">부족 ${amounts(q.need.map((v,i)=>Math.max(v-p.stock[i],0)))}</div><p>달빛 ${p.stock[4]}개를 써도 ${q.short}개 더 필요해요.</p>`;
+     html+=`<div class="bill">${p.stock[4]?'달빛 사용 전 부족분':'부족한 자원'} ${amounts(q.need.map((v,i)=>Math.max(v-p.stock[i],0)))}</div><p>${p.stock[4]?'달빛 '+p.stock[4]+'개를 써도 ':''}${q.short}개 더 필요해요.</p>`;
    }
    html+='<div class="actions">'+(inHand?'':btn('hold',p.hand.length>=2?'예약 가득 참':'예약하기','soft',p.hand.length>=2?'disabled':''))+btn('build','개항 확정','primary',q.ok?'':'disabled')+'</div>';
  }
  const before=panel.scrollTop, prev=modal==='port'&&document.activeElement?.getAttribute('data-a');
  popup('port',unknown?'미지의 항구':c.name,html);
- if(prev){panel.scrollTop=before;if(!focusAction(prev))focusAction(hold?'take:0':'build');}
+ if(prev){
+   panel.scrollTop=before;
+   if(!focusAction(prev)){
+     const [,color,delta]=prev.split(':');
+     const next=prev.startsWith('wild:')?'wild:'+color+':'+(-Number(delta)):hold?'take:0':'build';
+     focusAction(next)?.scrollIntoView({block:'nearest'});
+   }
+ }
 }
 function returns(){
  const p=me(), excess=sum(p.stock)-LIMIT;
+ const top=panel.scrollTop;
  const rows=p.stock.map((v,i)=>v?`<div class="swap">${orb(i)}<span>${N[i]} ${v}개</span>
  ${btn('drop:'+i+':-1',ico('minus',16),'icon',`aria-label="${N[i]} 반환 줄이기" ${drop[i]?'':'disabled'}`)}
  <strong>${drop[i]}</strong>
@@ -359,7 +390,14 @@ function returns(){
  const prev=modal==='return'&&document.activeElement?.getAttribute('data-a');
  popup('return','자원 '+excess+'개 반환',`<p>자원은 7개까지 보관할 수 있어요. 돌려놓을 자원을 고르세요.</p>${rows}
  ${btn('give','반환 확정 · '+sum(drop)+' / '+excess,'primary full',sum(drop)===excess?'':'disabled')}`,false);
- if(prev&&!focusAction(prev))focusAction('give');
+ if(prev){
+   panel.scrollTop=top;
+   if(!focusAction(prev)){
+     const [,color,delta]=prev.split(':');
+     const next=sum(drop)===excess?'give':'drop:'+color+':'+(-Number(delta));
+     focusAction(next)?.scrollIntoView({block:'nearest'});
+   }
+ }
 }
 function shield(){
  clearTimeout(timer);close();selection=[];screen='shield';app.className='veil';document.body.className='atsea';
@@ -447,8 +485,9 @@ function updated(){
 // 대기 중에 다른 탭이 사용자를 바꾼 경우 이전 작업을 되살리지 않는다.
 async function writeRecord(next){
  const expected=raw,token=version;
+ const unchanged=()=>token===version&&raw===expected&&localStorage.getItem(KEY)===expected;
  const save=()=>{
-   if(token!==version||raw!==expected||localStorage.getItem(KEY)!==expected)return false;
+   if(!unchanged())return false;
    if(next===null)localStorage.removeItem(KEY);
    else localStorage.setItem(KEY,next);
    raw=next;return true;
@@ -460,8 +499,16 @@ async function writeRecord(next){
    }else announce('저장 중이에요…');
  },400);
  try{
-   const options=typeof AbortSignal!=='undefined'&&AbortSignal.timeout?{signal:AbortSignal.timeout(5000)}:{};
-   const saved=navigator.locks?.request?await navigator.locks.request(KEY,options,save):save();
+   let saved=navigator.locks?.request?
+     await navigator.locks.request(KEY,{ifAvailable:true},lock=>lock?save():null):save();
+   if(saved===null){
+     // 다른 탭의 잠금이 풀리는 시점과 저장 변경 알림의 도착 순서는 다를 수 있다.
+     // 경합한 작업은 읽기 전용으로 끝내고, 변경이 없을 때만 사용자가 다시 시도한다.
+     const options=typeof AbortSignal!=='undefined'&&AbortSignal.timeout?{signal:AbortSignal.timeout(5000)}:{};
+     await navigator.locks.request(KEY,options,()=>undefined);
+     if(unchanged())throw new Error('busy');
+     saved=false;
+   }
    if(!saved&&version===token)updated();
    return saved&&token===version;
  }finally{clearTimeout(delay);}
@@ -503,11 +550,12 @@ async function storeState(candidate,fresh=false){
    Voyage.validate(candidate);
    if(storage&&!shared&&!await writeRecord(JSON.stringify(candidate)))return;
    if(storage&&shared&&localStorage.getItem(KEY)!==raw){updated();return;}
- }catch{
+ }catch(error){
    if(token!==version)return;
    locked=false;
    saveAgain=()=>storeState(candidate,fresh);
-   popup('unsaved','저장하지 못했어요',`<p>저장 공간을 확인한 뒤 다시 시도해 주세요. 저장 없이 진행하면 새로고침할 때 이전 저장으로 돌아가요.</p>
+   const advice=error.message==='busy'||error.name==='TimeoutError'?'다른 탭에서 저장 중이었어요. 한 탭에서만 다시 시도해 주세요.':'저장 공간을 확인한 뒤 다시 시도해 주세요.';
+   popup('unsaved','저장하지 못했어요',`<p>${advice} 저장 없이 진행하면 새로고침할 때 이전 저장으로 돌아가요.</p>
     ${btn('retry','다시 시도','primary full')}${btn('offline','저장 없이 진행','quiet')}`,false);
    return;
  }
@@ -541,7 +589,7 @@ function bot(){
    }
  }
 }
-function goBack(){
+function goBack(toHome=false){
  if(locked)return;
  if(modal){
    if(['return','unsaved'].includes(modal))return;
@@ -550,9 +598,10 @@ function goBack(){
    if(parent){parent.render();panel.scrollTop=parent.top;focusAction(parent.button);return;}
    close();return;
  }
- if(screen==='board'&&selection.length){const i=selection[0];selection=[];drawSelection();focusAction('wind:'+i,app);return;}
+ if(!toHome&&screen==='board'&&selection.length){const i=selection[0];selection=[];drawSelection();focusAction('wind:'+i,app);return;}
  if(screen==='board'||screen==='shield'){
-   ask(storage&&!shared?'경기를 저장했어요. 홈에서 이어할 수 있어요.':'이 창을 닫기 전까지 홈에서 이어할 수 있어요.','홈으로',home);
+   const note=storage&&!shared?'확정한 행동은 저장했어요. 홈에서 이어할 수 있어요.':'이 창을 닫거나 새로고침하기 전까지 이어할 수 있어요.';
+   ask(note+(selection.length?' 아직 확정하지 않은 자원 선택은 취소돼요.':''),'홈으로',home);
  }else if(screen==='result')home();
 }
 function action(key,el){
@@ -578,7 +627,7 @@ function action(key,el){
    el.disabled=true;el.textContent='처리 중…';parents=[];
    fn();return;
  }
- if(a==='close'||a==='exit'){goBack();return;}
+ if(a==='close'||a==='exit'){goBack(a==='exit');return;}
  if(a==='retry'||a==='offline'){if(a==='offline')storage=false;saveAgain();return;}
  if(a==='rules'){rules();return;}
  if(a==='home'){home();return;}
