@@ -400,3 +400,18 @@ dialog{scroll-padding:12px}
  .wide .round{font-size:12px;line-height:1.25;max-width:76px;text-align:center}
  .wide header .icon{width:42px}
 }
+
+/* 엽쌤 공통 요소: 첫 화면 맨 윗줄의 설치·QR 버튼, 맨 아래 저작권 문구 */
+.soundtop{display:flex;align-items:center;gap:9px;max-width:calc(100% - 24px);white-space:nowrap}
+.ys-credit{position:absolute;right:28px;bottom:30px;margin:0;font-size:12px;color:#d6e8fa;text-shadow:0 1px 4px #020914}
+.ys-credit a{color:#ffe2a3;text-decoration:underline;text-underline-offset:2px}
+@media(max-width:720px) and (orientation:portrait),(max-aspect-ratio:4/5){
+ .ys-credit{left:0;right:0;bottom:1px;text-align:center;font-size:11px}
+ .home .footnote{bottom:24px}
+}
+@media(max-width:440px){
+ .soundtop{gap:6px}.soundtop .toolmenu{padding:0 10px;font-size:13px;gap:5px}.soundtop .ys-w{display:none}
+}
+@media(max-height:560px) and (orientation:landscape){
+ .ys-credit{right:12px;bottom:6px;font-size:11px}
+}
