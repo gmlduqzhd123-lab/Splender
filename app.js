@@ -50,7 +50,7 @@ let s=null,raw=null,screen='home',locked=false,modal='',selection=[],timer,toast
 let cfg,legacy,selectedId,askAction,saveAgain,shared=false,version=0,wide=false;
 let drops=[],hintLevel=0;
 const recentBuild=new Map();
-let lastChange=null;
+let lastChange=null,focusGoal=-1,tracked=-1;
 let parents=[],search,drill,collapsed=false;
 const levels=['입문','쉬움','보통','어려움'];
 const showLevel=x=>levels[LEVELS.indexOf(x)];
@@ -72,7 +72,7 @@ function load(){
   try{s=raw!==null&&!shared?Voyage.validate(JSON.parse(raw)):null;}catch{invalid=true;s=null;}
 }
 function resetPrivate(){
-  recentBuild.clear();lastChange=null;version++;cfg=null;selectedId=null;askAction=null;saveAgain=null;search=null;drill=null;
+  recentBuild.clear();lastChange=null;focusGoal=-1;tracked=-1;version++;cfg=null;selectedId=null;askAction=null;saveAgain=null;search=null;drill=null;
   clearNotice();
 }
 function remember(render){
@@ -111,7 +111,7 @@ function close(){
 }
 function popup(type,title,content,canClose=true){
   if(!panel.open)focusEl=document.activeElement;
-  modal=type;
+  modal=type;panel.dataset.mode=type;
   panel.innerHTML=`<div class="modalhead"><h2 id="heading">${title}</h2>${canClose?iconBtn('close','닫기','x'):''}</div>${content}`;
   if(!panel.open)panel.showModal();
   panel.scrollTop=0;
@@ -131,7 +131,7 @@ function home(){
   const resume=s&&s.phase!=='end';
   app.innerHTML=`<div class="soundtop">${btn('tools',ico('tune',17)+(shared?'공용 기기':'수업·저장'),'toolmenu')}<button class="toolmenu" data-ys-install>📲 <span class="ys-w">앱 </span>설치</button><button class="toolmenu" data-qr aria-label="QR 코드로 접속">📱 QR</button>${titleSound()}</div>
   <section class="welcome">${mark}
-  <h1>달빛 항로</h1><div class="eng">하늘 왕국의 보석 · 5.0</div>
+  <h1>달빛 항로</h1><div class="eng">하늘 왕국의 보석 · 6.0</div>
   <p>보석을 모아 건물을 지어요.<br>할인을 쌓고 별을 모아 내 왕국을 완성해요!</p>
   <div class="menu">
     ${btn(resume?'resume':'quick',ico(resume?'ship':'play',22)+(resume?'이어하기':'첫 모험 시작 · 별 8개')+ico('arrow',19),'primary big')}
@@ -160,7 +160,7 @@ function setup(){
   ${shared?'<p>공용 기기에서는 번호로 참여해요. 경기는 저장되지 않아요.</p>':'<h3>선장 별명 <small>선택 · 최대 9자</small></h3><div class="names">'+nameFields+'</div>'}
   <h3>첫 차례</h3>${choices('first',nums,cfg.first)}
   <p class="modehelp">${cfg.count===2?'두 번째 선장은':'마지막 두 선장은'} ${cfg.goal===8?'6라운드에':'시작할 때'} 보석 1개를 받아요.</p>
-  ${btn('start',ico('ship')+'게임 시작','primary full')}`);
+  <div class="stickyStart">${btn('start',ico('ship')+'게임 시작','primary full')}</div>`);
 }
 function startConfig(){
   const names=Array.from({length:cfg.count},(_,i)=>
@@ -168,7 +168,7 @@ function startConfig(){
   begin({mode:cfg.mode,level:cfg.level,goal:cfg.goal,limit:cfg.goal===20,first:cfg.first,names:names.map((n,i)=>names.filter(x=>x===n).length>1?n+' · '+(i+1):n)});
 }
 function begin(config){
-  const go=()=>{recentBuild.clear();lastChange=null;guided=wantsGuide();search=null;storeState(Voyage.create(config),true)};
+  const go=()=>{recentBuild.clear();lastChange=null;focusGoal=-1;guided=wantsGuide();search=null;storeState(Voyage.create(config),true)};
   if(invalid||s?.phase&&s.phase!=='end')ask('새 게임을 시작하면 이전 경기가 사라져요. 되돌릴 수 없어요.','새 게임 시작',go);
   else go();
 }
@@ -176,9 +176,9 @@ function rules(){
  const g=s?.config.goal||8,first=g===8;
  popup('rules','게임 방법',`
    <p class="intro"><b>${Voyage.modes[g].name} · 별 ${g}개</b>가 목표예요. 내 차례에 할 일은 한 가지예요. 보석은 쓰면 사라지지만 건물의 할인은 끝까지 남아요.</p>
-   <div class="guide"><b>1</b><p><strong>보석 가져오기</strong>${first?'원하는 보석 두 개를 골라요. 같은 색도 괜찮아요.':'다른 색 3개를 골라요. 한 색이 4개 이상 남았다면 그 색만 2개 가져와도 돼요.'} 다 고르면 ‘받고 차례 끝’을 눌러요. 건물은 다음 차례에 지어요.</p></div>
+   <div class="guide"><b>1</b><p><strong>보석 가져오기</strong>${first?'원하는 보석 두 개를 골라요. 같은 색도 괜찮아요.':'다른 색 3개를 골라요. 한 색이 4개 이상 남았다면 그 색만 2개 가져와도 돼요.'} 선택을 확정하면 차례가 끝나요. 가격이 맞는 건물은 내 차례에 따로 지어요.</p></div>
    <div class="guide"><b>2</b><p><strong>건물 짓기</strong>카드 아래 보석을 내면 왼쪽 위 별을 얻고 오른쪽 위 색을 앞으로 한 개씩 아껴요. 카드 아래에는 할인을 뺀 가격이 보여요. 초록 체크가 있으면 지을 수 있어요. ${first?'':'별이 0개인 건물도 계속 할인해 줘요.'}</p></div>
-   ${first?'':`<div class="guide"><b>3</b><p><strong>나만 살 수 있게 찜하기</strong>지금은 짓지 않고 따로 보관해요. 다른 사람은 가져갈 수 없어요. 두 장까지 찜할 수 있고, 지을 때 보석을 내요. 남은 무지개 보석이 있으면 한 개 받아요. 부족한 색을 알아서 대신해요.</p></div>
+   ${first?'':`<div class="guide"><b>3</b><p><strong>내 건물로 찜하기</strong>지금은 짓지 않고 따로 보관해요. 다른 사람은 가져갈 수 없어요. 두 장까지 찜할 수 있고, 지을 때 보석을 내요. 남은 무지개 보석이 있으면 한 개 받아요. 부족한 색을 알아서 대신해요.</p></div>
    <h3>보너스 목표</h3><p>보석 대신 지은 건물의 색과 단계를 세요. 먼저 완성한 한 명이 별을 더 받아요. 눈 표시는 상대도 지을 수 있다는 뜻이에요.</p>`}
    ${g===20?'<p>무지개 보석까지 10개만 보관해요. 넘치면 가진 일반 보석 중에서 돌려줄 것을 골라요. 이미 10개면 카드를 찜해도 무지개 보석을 받지 않아요.</p>':''}
    <h3>비용과 보급</h3><p>할인이 쌓이면 무료로 지을 수도 있어요. 쓴 보석은 모두에게 돌아가요. 한 바퀴 돌면 ${first?'두 개 미만인 색에':'빈 색에'} 하나씩 채워요. ${first?'보석이 두 개도 없으면':'세 가지 색이 남지 않으면'} 바로 보충해요.</p>
@@ -213,17 +213,17 @@ function requests(){
  const p=own();
  const list=s.missions.map(mid=>{
    const m=Voyage.missions[mid],q=Voyage.progress(p,mid),who=Voyage.owner(s,mid,p);
-   const rows=q.need.map((n,i)=>n?`<div class="reqline">${i<4?orb(i,21)+N[i]+' 건물':ico('anchor',20)+TIERS[i-4]+' 건물'} <strong>${q.got[i]}/${n}</strong> ${q.got[i]===n?ico('check',18):'+'+(n-q.got[i])+' 필요'}</div>`:'').join('');
+   const rows=q.need.map((n,i)=>n?`<div class="reqline">${i<4?orb(i,21)+N[i]+' 할인 건물':ico('anchor',20)+TIERS[i-4]+' 건물'} <strong>${'●'.repeat(q.got[i])+'○'.repeat(n-q.got[i])} ${q.got[i]}/${n}채</strong></div>`:'').join('');
    const status=who?esc(who.name)+' 달성':q.left+'채 남음';
    const race=s.seats.map(o=>{
      const v=Voyage.progress(o,mid);
      return `<div class="racer"><span>${esc(o.name)}</span><meter min="0" max="${v.total}" value="${v.count}" aria-label="${esc(o.name)}의 진행 상황"></meter> ${v.count}/${v.total}</div>`;
    }).join('');
    const needed=q.need.findIndex((n,i)=>q.got[i]<n);
-   const left=!who&&q.left===1?`<p class="goalsoon">${needed<4?N[needed]:TIERS[needed-4]} 건물 한 채 더 지으면 완성!</p>`:'';
-   return `<div class="reqcard"><div class="label"><h3>${m.name} · +${m.value}점</h3><span>${status}</span></div>${rows}${left}${race}</div>`;
+   const left=!who&&q.left===1?'<p class="goalsoon">'+(needed<4?N[needed]+' 할인':TIERS[needed-4])+' 건물 한 채만 더 지으면 완성!</p>':'';
+   return `<div class="reqcard"><div class="label"><h3>${m.name} · +${m.value}점</h3><span>${status}</span></div>${rows}${left}${race}${!who?btn('focusGoal:'+mid,focusGoal===mid?'테두리 끄기':'관련 건물 보기','secondary full'):''}</div>`;
  }).join('');
- popup('missions','보너스 목표',`<p>보유한 보석은 세지 않아요. 지은 건물의 오른쪽 위 색이나 단계를 세요. 게임판의 숫자는 더 지을 건물 수예요. 상대는 가장 앞선 한 명이에요. 먼저 완성하면 자동으로 별을 받아요.</p>${list}${btn('close','게임판으로','primary full')}`);
+ popup('missions','보너스 목표',`<p>지은 건물의 할인 색이나 단계를 세요. 먼저 완성한 선장이 별을 받아요. 게임판에는 더 지을 건물과 가장 앞선 상대의 진도가 나와요.</p>${list}${btn('close','게임판으로','primary full')}`);
 }
 function targetLine(p){
  const id=p.target;
@@ -244,10 +244,20 @@ function showPlan(){
    <p>${q.ok?'지금 지을 수 있어요.':'남은 보석 '+q.short+'개 · 이번에는 '+picks.map(i=>N[i]).join(' + ')+' 모으기를 추천해요.'}</p>
    <div class="actions">${btn('unpin','표시 끄기','soft')}${btn('details','건물 보기','primary')}</div>`);
 }
+function takeLabel(){
+ const spill=Voyage.overflow(s,me(),selection);
+ return selection.length+'개 받고 '+(spill?spill+'개 반납':'차례 끝');
+}
+function balances(before,after){
+ return `<div class="balances">${N.slice(0,4).map((name,i)=>`<span>${orb(i,19)} ${name}<b>${before.stock[i]} → ${after.stock[i]}</b></span>`).join('')}</div>`;
+}
 function giveBackDialog(reset=true){
  const p=me(),n=Voyage.overflow(s,p,selection);
  if(reset)drops=Voyage.giveBack(s,p,p.target,selection);
- popup('drops','보관함 10칸',`<p>${selection.map(i=>N[i]).join(' + ')}을 모으려면 가지고 있던 보석 ${n}개를 창고로 돌려주세요. 점수는 그대로예요.</p>
+ const after=Voyage.afterTake(s,p,selection,drops);
+ popup('drops','보관함 10칸',`<p>${selection.map(i=>N[i]).join(' + ')} 보석을 받으려면 가진 보석 ${n}개를 돌려줘요. 바꾸려면 ‘다시 선택’을 눌러요.</p>
+   ${balances(p,after)}
+   <p>보유량 ${sum(p.stock)} → ${sum(after.stock)}개 · 무지개 ${p.stock[4]}개 포함</p>
    <div class="lessonbank">${p.stock.slice(0,4).map((v,i)=>btn('drop:'+i,orb(i,24)+N[i]+' '+v,'pick',v>drops.filter(x=>x===i).length&&drops.length<n?'':'disabled')).join('')}</div>
    <p role="status">반납 ${drops.length}/${n} · ${drops.map(i=>N[i]).join(' + ')||'돌려줄 보석을 골라요.'}</p>
    <div class="actions">${btn('clearDrops','다시 선택','soft')}${btn('exchange','돌려주고 가져오기','primary',drops.length===n?'':'disabled')}</div>`);
@@ -272,6 +282,10 @@ function stocks(p,overview=false){
  </div>`;
 }
 // 같은 순서로 지은 건물은 저장을 불러온 뒤에도 같은 자리에 놓인다.
+function stage(p){
+ const n=p.route.length;
+ return n>=10?'하늘 도시':n>=7?'섬 연합':n>=5?'구름 항구':n>=3?'정원 마을':n?'작은 마을':'빈 섬';
+}
 function skyline(p,key){
  const count=p.route.length;
  const rows=Math.max(1,Math.ceil(count/9));
@@ -297,25 +311,57 @@ function skyline(p,key){
    const ids=p.route.slice(row*9,row*9+9);
    const village=ids.map((id,i)=>{
      const [x,y]=plots[i],c=C[id],t=1+c.tier*.14;
-     return `<g transform="translate(${x} ${y}) scale(${t})"><title>${c.name}</title>
+     return `<g class="${c.tier===2?'landmark':'houseplot'}" transform="translate(${x} ${y}) scale(${t})"><title>${c.name}</title>
        ${c.tier===2?'<circle cy="-17" r="24" fill="#ffe18b77" stroke="#ffe784" stroke-dasharray="2 4"/>':''}
        <ellipse rx="17" ry="4" fill="#193e5977"/><path fill="#ffdf9e" d="M-10 0V-16L0-25 10-16V0Z"/>
        <path fill="#865236" d="M-3 0V-7H3V0Z"/>${buildings[c.art]}
        <circle cy="2" r="4" fill="${['#7bdcff','#56eda9','#ffd354','#ff7972'][c.bonus]}" stroke="#fff"/></g>`;
    }).join('');
    const links=ids.length>=5?island(45,71,.4)+island(315,71,.4)+'<path stroke="#ebc392" stroke-width="6" fill="none" d="M55 72Q74 62 104 72M257 72Q286 62 305 72"/>':'';
+   const harbor=ids.length>=5?'<path stroke="#ffd58a" stroke-width="5" d="M30 78l-7 16m9-12 6 12"/><path fill="#fff8d0" d="M9 86V68l13 18Z"/><path fill="#ff9478" d="M1 87h22l-5 6H6Z"/>':'';
+   const outpost=ids.length>=7?'<path fill="#fffaca" d="M325 76V42h8v34Z"/><path fill="#ff755e" d="m320 42 9-14 9 14Z"/><circle cx="329" cy="49" r="3" fill="#137098"/>':'';
+   const ship=!row&&count>=10?'<g><ellipse cx="54" cy="21" rx="23" ry="11" fill="#ffa464"/><path d="M31 21h46M41 28l7 11h13l7-11" fill="none" stroke="#fff1a9" stroke-width="3"/></g>':'';
    const gardens=ids.length>=3?'<path stroke="#fbe1ab" stroke-width="4" fill="none" d="M103 72Q141 42 176 63T255 72"/><path fill="#286b53" d="M98 52l8-21 8 21Zm155 4 8-20 8 20ZM173 86l7-20 7 20Z"/>':'';
-   return `<g transform="translate(0 ${row*116})">${links}${island(180,62,1)}${gardens}${village}</g>`;
+   return `<g transform="translate(0 ${row*116})">${links}${island(180,62,1)}${gardens}${harbor}${outpost}${village}${ship}</g>`;
  }).join('');
- return `<svg class="panorama" role="img" aria-label="하늘섬에 지은 건물 ${count}채" viewBox="0 0 360 ${rows*116+10}">
+ return `<svg class="panorama" role="img" aria-label="하늘섬에 지은 건물 ${count}채" viewBox="0 -8 360 ${rows*116+18}">
  <defs><linearGradient id="grass${key}" x2="0" y2="1"><stop stop-color="#c5ec8b"/><stop offset="1" stop-color="#5bbc99"/></linearGradient></defs>${land}</svg>`;
 }
+function badges(i){
+ const a=Voyage.achievements(s.seats[i],s.config.goal);
+ return [
+  ['무료 건설',a.free,3],['네 색 할인',a.colors,4],
+  ...(!simple()?[['한 번에 목표 둘',a.double,1]]:[]),
+  ['역전승',Number(Voyage.comeback(s,i)),1],['최고 단계 건물',a.high,3],['보석 절약',a.saved,20]
+ ].map(([name,value,limit])=>({name,value:Number(value),limit:Number(limit)}));
+}
+function challenges(i){
+ const selectable=s.phase!=='end'&&s.config.mode==='ai'&&i===0;
+ const rows=badges(i).map(({name,value,limit},j)=>{
+   const done=value>=limit;
+   const info=`<span>${name}</span><b>${done?'달성! ':''}${value}/${limit}</b>`;
+   const cls='badgeRow'+(done?' earned':'');
+   return selectable?btn('track:'+j,info,cls,'aria-pressed="'+(tracked===j)+'"'):`<div class="${cls}">${info}</div>`;
+ }).join('');
+ popup('challenges','이번 판 도전',`<p>${esc(s.seats[i].name)} · 별 점수에는 영향이 없어요. ${selectable?'하나를 눌러 게임판에 표시해요. 다시 누르면 꺼져요.':''}</p>${rows}<p class="tiny">역전승은 최근 기록에 뒤졌던 라운드가 남아 있고, 마지막에 점수로 단독 우승하면 받아요.</p>`);
+}
 function glory(p){
- const a=Voyage.achievements(p,s.config.goal);
- const comeback=s.phase==='end'&&rank(s).some(x=>x.won&&s.seats[x.i]===p)&&s.seats[s.last]!==p&&totalOf(p).total>totalOf(s.seats[s.last]).total;
- return `<div class="glory"><strong>${ico('star',16)} ${esc(p.name)} · ${comeback?'대역전의 주인공':a.title}</strong>
- <span>무료 건설 ${a.free}회 · 할인으로 보석 ${a.saved}개 절약</span>
- ${a.best>=0?`<span>가장 큰 한 수 · ${C[a.best].name} +${a.peak}점</span>`:''}</div>`;
+ const i=s.seats.indexOf(p),a=Voyage.achievements(p,s.config.goal);
+ return `<div class="glory"><strong>${ico('star',16)} ${esc(p.name)} · ${Voyage.comeback(s,i)?'대역전의 주인공':a.title}</strong>
+ <span>${stage(p)} · 무료 건설 ${a.free}회 · 보석 ${a.saved}개 절약</span>
+ ${a.best>=0?btn('replay:'+i,'최고의 한 수 · '+C[a.best].name+' +'+a.peak+'점 '+ico('arrow',16),'replay'):''}</div>`;
+}
+function replay(i){
+ const p=s.seats[i],a=Voyage.achievements(p,s.config.goal),h=a.highlight;
+ if(!h)return;
+ popup('replay','최고의 한 수',`<div class="memory">${art(h.id,'mini')}<h3>${C[h.id].name}</h3>
+ <b>${h.before}점 → ${h.before+a.peak}점</b><p>${h.awards.length?gainLine(h.id,h.awards):'건물 점수 +'+a.peak+'점'}</p>
+ ${h.awards.length>1?'<p>목표 '+h.awards.length+'개 동시 달성!</p>':''}</div>
+ ${costRows(h.id,h.need)}<p>당시 할인으로 보석 ${h.saved}개를 아꼈어요.${sum(h.need)?'':' 무료 건설!'}</p>`);
+}
+function kingdoms(){
+ const views=s.seats.map((p,i)=>btn('view:'+i,`<b>${esc(p.name)} · ${totalOf(p).total}점</b>${skyline(p,'compare'+i)}<span>${stage(p)} · ${p.route.length}채</span>`,'town')).join('');
+ popup('kingdoms','왕국 비교','<div class="towns">'+views+'</div><p>섬을 누르면 자세히 볼 수 있어요.</p>');
 }
 function inspect(i){
  const p=s.seats[i],v=totalOf(p),d=discount(p);
@@ -324,7 +370,7 @@ function inspect(i){
    return `<h3>${orb(color,22)} ${N[color]} 보석 ${n}개씩 할인</h3>`+p.route.filter(id=>C[id].bonus===color).map(id=>`<div class="rline">${art(id,'thumb')}<div>${C[id].name}<small>${TIERS[C[id].tier]} 건물</small></div><b>${pts(id)}점</b></div>`).join('');
  }).join('');
  popup('inspect',esc(p.name)+'의 왕국',`<p>별 ${v.total}개 · 건물 ${p.route.length}채${simple()?'':' · 찜한 건물 '+p.hand.length+'장'}</p>
- ${skyline(p,'view')}${glory(p)}${stocks(p,true)}${simple()?'':`<div class="bill">건물 ${v.ports}점 · 보너스 ${v.bonus}점</div><p>완성한 목표 · ${p.prizes.map(mid=>Voyage.missions[mid].name).join(', ')||'아직 없어요'}</p>`}
+ ${skyline(p,'view')}${glory(p)}${btn('challenges:'+i,'이번 판 도전','soft full')}${stocks(p,true)}${simple()?'':`<div class="bill">건물 ${v.ports}점 · 보너스 ${v.bonus}점</div><p>완성한 목표 · ${p.prizes.map(mid=>Voyage.missions[mid].name).join(', ')||'아직 없어요'}</p>`}
  ${groups||'<p>첫 건물을 지으면 여기에서 모은 할인을 볼 수 있어요.</p>'}`);
 }
 function logRows(log,seats,filter){
@@ -388,6 +434,7 @@ function card(id,p){
  const c=C[id],q=quote(p,id),rivals=!simple()&&contenders(p,id).length;
  const bonus=simple()?0:resultOf(p,id).bonus;
  const fresh=lastChange?.next===id;
+ const related=focusGoal>=0&&Voyage.progress({...p,route:[...p.route,id]},focusGoal).count>Voyage.progress(p,focusGoal).count;
  const tag=p.hand.includes(id)?'내 찜':p.target===id?'표시 중':rivals?ico('eye',14)+'<span class="sr">상대도 지을 수 있어요</span>':'';
  const missing=q.missing.findIndex(Boolean),free=!sum(q.need);
  const badge=q.short===1?(q.pay[4]?'':orb(missing,15))+' 1개 더':'';
@@ -396,32 +443,32 @@ function card(id,p){
    <span class="points">${ico('star',15)}${pts(id)}<span class="sr">점</span>${bonus?'<em>+'+bonus+'<span class="sr"> 보너스</span></em>':''}</span>
    <span class="reward">${orb(c.bonus,21)}<span>할인</span></span>
    ${tag?'<span class="porttag">'+tag+'</span>':''}
-   ${fresh?'<span class="fresh">NEW</span>':''}
+   ${fresh?'<span class="fresh">새 카드</span>':''}
    ${badge?'<span class="statuschip">'+badge+'</span>':''}
-   <span class="island">${c.name}</span>
+   <span class="outlook" hidden>받으면 가능</span>${related?'<span class="sr">선택한 목표에 필요한 건물</span>':''}<span class="island">${c.name}</span>
    <span class="fare"><span class="sr">할인 적용 가격</span>${cost}${q.ok?'<b>'+ico('check',15)+'<span>지금 지어요</span></b>':'<span class="sr">보석 '+q.short+'개 부족</span>'}</span>`,
-   'port'+(q.ok?' afford':'')+(free?' free':'')+(p.hand.includes(id)?' booked':'')+(p.target===id?' marked':''),me().bot?'disabled':'');
+   'port'+(related?' related':'')+(q.ok?' afford':'')+(free?' free':'')+(p.hand.includes(id)?' booked':'')+(p.target===id?' marked':''),me().bot?'disabled':'');
 }
 function players(){
  return s.seats.map((o,i)=>{
-   const v=totalOf(o).total;
+   const v=totalOf(o).total,left=Math.max(0,s.config.goal-v);
    return btn('view:'+i,`<span class="avatar a${i}">${ico(o.bot?'ship':'flag',17)}</span>
     <span class="pname">${esc(o.name)}${o.bot?' · AI':''}<small>${getsAid(i)?'응원 보석 · '+N[s.aid]+' 1개':'건물 '+o.route.length+'채'+(o.hand.length?' · 찜 '+o.hand.length+'장':'')}</small></span>
-    <b>${ico('star',15)}${v}<span class="sr">점, 왕국 보기</span></b>
+    <b>${ico('star',15)}${v}<span class="sr">점, 왕국 보기</span><em class="remain">${left?left+'개 더':'달성!'}</em></b>
     <span class="meter"><i style="width:${100*v/s.config.goal}%"></i></span>`,
-    'player '+(i===s.turn?'active':''));
+    'player '+(left<=3?'near ':'')+(i===s.turn?'active':''));
  }).join('');
 }
 function hand(){
  const p=me();
  popup('hand','찜한 건물 · '+p.hand.length+'/2',`
-  <p>남은 무지개 보석 ${Voyage.moon(s)}개 · 모자란 색을 대신해요.</p>
+  <p>${orb(4,20)} 무지개 보석 · 내 것 ${p.stock[4]}개 / 창고 ${Voyage.moon(s)}개</p><p>부족한 색을 자동으로 대신해요.</p>
   ${p.hand.length?'<p>나만 지을 수 있어요. 카드를 골라 보석을 내고 지어요.</p>':'<p>아직 카드가 없어요. 마음에 드는 카드를 눌러 먼저 찜할 수 있어요. 한 차례가 필요해요.</p>'}
   <div class="handgrid">${p.hand.map(id=>card(id,p)).join('')}</div>
   ${btn('close','게임판으로','secondary full')}`);
 }
 function advice(last){
- if(!me().bot&&me().lost)return '표시해 둔 카드를 다른 사람이 가져갔어요. 다른 건물을 골라요.';
+ if(!me().bot&&me().lost)return (last?s.seats[last.who].name+' · '+last.text+' · ':'')+'표시한 카드는 더 이상 없어요.';
  if(last)return s.seats[last.who].name+' · '+last.text;
  return me().bot?'잠시 기다려 주세요.':'아래는 가격, 위는 별과 할인!';
 }
@@ -437,11 +484,22 @@ function rememberBuild(prev,next){
  const who=prev.turn,p=next.seats[who],old=prev.seats[who];
  const slot=prev.market.findIndex((id,i)=>id!==next.market[i]);
  lastChange=slot<0?null:{id:prev.market[slot],next:next.market[slot],who};
+ const previous=recentBuild.get(who);
  recentBuild.delete(who);
  if(p.route.length===old.route.length)return;
  const id=p.route[p.route.length-1],color=C[id].bonus;
  const affected=next.market.filter(k=>k>=0&&prev.market.includes(k)&&quote(old,k).need[color]>0);
- recentBuild.set(who,{color,affected,free:!sum(quote(old,id).need),delta:totalOf(p).total-totalOf(old).total});
+ const without={...p,route:old.route};
+ const unlocked=[...next.market,...p.hand].filter(k=>k>=0&&quote(p,k).ok&&!quote(without,k).ok);
+ recentBuild.set(who,{color,id,unlocked,combo:Boolean(previous),awards:p.prizes.length-old.prizes.length,affected,free:!sum(quote(old,id).need),delta:totalOf(p).total-totalOf(old).total});
+}
+function growthNote(i){
+ const build=recentBuild.get(i);
+ if(!build)return '';
+ const {color,id,unlocked,combo,awards,free}=build;
+ const prefix=awards>1?'목표 '+awards+'개 완성! ':free?'무료 건설! ':C[id].tier===2?'최고 단계! ':combo?'연속 건설! ':'';
+ const p=s.seats[i],n=unlocked.filter(k=>s.market.includes(k)||p.hand.includes(k)).length;
+ return prefix+N[color]+' 할인 +1'+(n?' · '+n+'채 더 지을 수 있어요':' · '+stage(p));
 }
 function hint(stage){
  hintLevel=stage;
@@ -472,13 +530,13 @@ function tip(stage){
  const selector=p.hand.includes(id)?'[data-a="hand"]':'[data-a="card:'+id+'"]';
  app.querySelectorAll(selector).forEach(el=>el.classList.add('suggested'));
  if(pick.kind==='take')for(const i of pick.picks)app.querySelector('[data-a="pick:'+i+'"]').classList.add('suggested');
- if(pick.kind==='hold')return C[id].name+' 나만 살 수 있게 찜하기 · 상대도 지을 수 있어요.';
+ if(pick.kind==='hold')return C[id].name+' 내 건물로 찜하기 · 상대도 지을 수 있어요.';
  if(pick.kind==='buy')return (p.hand.includes(id)?'찜한 건물에서 ':'')+C[id].name+' 짓기 · '+(resultOf(p,id).delta?'별 +'+resultOf(p,id).delta:N[C[id].bonus]+' 할인');
  return pick.picks.map(i=>N[i]).join(' + ')+' 가져오기 · '+C[id].name;
 }
 function coach(){
  const p=me();
- if(s.last>=0){hint(0);$('advice').textContent='마지막 차례예요. 이제 보석을 받아도 지을 차례가 없어요.';return;}
+ if(s.last>=0){hint(0);return;}
  if(p.target>=0){hint(3);return;}
  if(!simple()||!guided||p.lost){hint(0);return;}
  if(!p.route.length){
@@ -514,7 +572,9 @@ function placeBank(){
  if(!bank||!aside)return;
  const cargo=app.querySelector('.cargo'),map=app.querySelector('.minimap');
  // 휴대폰과 키보드에서 화면 순서와 탐색 순서를 일치시킨다.
- const market=app.querySelector('.market');
+ const market=app.querySelector('.market'),link=app.querySelector('.challengeLink');
+ if(docked.matches&&tracked<0)app.querySelector('.tools').before(link);
+ else market.querySelector('.skyhead').prepend(link);
  for(const t of docked.matches?[0,1,2]:[2,1,0])market.append(market.querySelector('.tier'+t));
  if(docked.matches){
    app.append(bank);
@@ -534,7 +594,10 @@ function board(reset=false){
    ${s.market.slice(t*3,t*3+3).map(id=>card(id,p)).join('')}</div>`).join('');
  const held=p.hand.filter(id=>quote(p,id).ok).length;
  const owner=s.seats.indexOf(p);
- const handShortcut=simple()?'':btn('hand','찜 '+p.hand.length+(held?' ✓':''),'shortcut inline',ai?'disabled':'');
+ const quest=tracked>=0&&s.config.mode==='ai'?badges(owner)[tracked]:null;
+ const growth=growthNote(owner);
+ const lastId=lastChange?.id??recentBuild.get(last?.who)?.id;
+ const handShortcut=simple()?'':btn('hand',p.hand.map(id=>art(id,'token')).join('')+'내 찜 '+p.hand.length+'장'+(held?' · 건설 가능':''),'shortcut inline',ai?'disabled':'');
 
  app.innerHTML=`<div class="shell">
    <header>${iconBtn('exit','홈으로','back')}<span class="brand">${ico('moon',22)}달빛 항로</span>
@@ -545,15 +608,15 @@ function board(reset=false){
     ${iconBtn('rules','게임 방법','book')}</span></header>
    <div class="players n${s.seats.length}">${players()}</div>
    ${missionStrip(p)}
-   ${s.last>=0?`<div class="finalcall" role="status">${ico('flag',16)} 마지막 라운드 · ${esc(s.seats[s.last].name)} 목표 도달! ${s.seats.length-s.rev%s.seats.length}명 남음</div>`:''}
+   ${s.last>=0?`<div class="finalcall" role="status">${ico('flag',16)} ${esc(s.seats[s.last].name)} 목표 도달! 마지막 라운드 · ${s.seats.length-s.rev%s.seats.length}명 남음</div>`:''}
    <div class="turn" role="status"><strong>${esc(current.name)}${ai?' AI가 고르는 중…':'의 차례'}</strong>
-   <span id="advice">${esc(advice(last))}</span>
+   ${lastId!=null?btn('recent:'+lastId,art(lastId,'token'),'lastCard','aria-label="직전 행동 보기"'):''}<span id="advice">${esc(advice(last))}</span>
    ${last?.reason?btn('explain','AI 설명','why','aria-label="AI 행동 이유 보기"'):''}
    ${btn('tip',ico('sun',16)+'힌트','tipbtn',ai?'disabled':'aria-pressed="false"')}</div>
-   ${simple()&&guided&&!ai&&!p.route.length?`<div class="coach"><span>${s.market.some(id=>id>=0&&quote(p,id).ok)?'② 초록 체크가 있는 건물을 지어요.':'① 보석 2개 모으기 → ② 다음 차례에 짓기'}</span>${btn('hide','건너뛰기','inline')}</div>`:''}
+   ${simple()&&guided&&!ai&&!p.route.length?`<div class="coach"><span>${s.market.some(id=>id>=0&&quote(p,id).ok)?'② 초록 체크가 있는 건물을 지어요.':'① 보석 2개 모으기 → ② 가격이 맞으면 짓기'}</span>${btn('hide','건너뛰기','inline')}</div>`:''}
    <div class="board">
     <section class="market" aria-label="지을 건물">
-      <div class="label skyhead"><h2>하늘 왕국</h2><span>한 차례에 하나만 · 보석 모으기 / 건물 짓기${simple()?'':' / 찜하기'}</span></div>
+      <div class="label skyhead">${btn('challenges:'+owner,quest?quest.name+' '+quest.value+'/'+quest.limit:'도전','challengeLink',ai?'disabled':'')}<span class="${growth?'growth':''}">${growth||(quest?'한 차례에 한 행동':'한 차례에 하나만 · 모으기 / 짓기'+(simple()?'':' / 찜하기'))}</span></div>
       ${tiers}
     </section>
     <aside>
@@ -564,7 +627,7 @@ function board(reset=false){
        <p class="tiny">${simple()?'같은 색을 두 번 골라도 돼요.':'같은 색 2개는 4개 이상 남았을 때만 가능해요.'}</p>
      </section>
      <section class="box cargo">
-       <div class="label"><h2>${s.config.limit?`내 왕국 · ${sum(p.stock)}/10`:'내 왕국'}</h2>${handShortcut}${btn('view:'+owner,'내 섬 '+p.route.length+'채 '+ico('arrow',14),'inline')}</div>
+       <div class="label"><h2>${s.config.limit?`보석 ${sum(p.stock)}/10`:'내 왕국'}</h2>${handShortcut}${btn('view:'+owner,'내 섬 '+ico('arrow',14),'inline')}</div>
        ${btn('view:'+owner,skyline(p,'board'),'minimap','aria-label="내 왕국 크게 보기"')}
        ${stocks(p)}
        ${targetLine(p)}
@@ -572,14 +635,14 @@ function board(reset=false){
      ${simple()?'':`<section class="box reserved">
        ${btn('hand',ico('anchor',18)+'찜한 건물 '+p.hand.length+'/2 <span>'+(held?held+'채 건설 가능':'보기')+'</span>'+ico('arrow',16),'handbtn',ai?'disabled':'')}
        <div class="holds">${p.hand.map(id=>btn('card:'+id,art(id,'thumb')+'<span>'+C[id].name+'<small>'+(quote(p,id).ok?'건설 가능':quote(p,id).short+'개 부족')+'</small></span>','saved',ai?'disabled':'')).join('')}</div>
-       <p class="tiny moonleft">${orb(4,17)} 무지개 보석 ${Voyage.moon(s)}개 · ${Voyage.bonusMoon(s,p)?'찜하면 하나 받아요':'지금은 찜만 가능'}</p>
+       <p class="tiny moonleft">${orb(4,17)} 창고 무지개 ${Voyage.moon(s)}개 · ${Voyage.bonusMoon(s,p)?'찜하면 하나 받아요':'지금은 찜만 가능'}</p>
      </section>`}
     </aside>
    </div>
    ${shared||!storage?'<p class="tiny">이 창에서만 진행 중 · 새로고침하면 사라져요.</p>':''}
  </div>`;
  placeBank();
- if(lastChange&&last?.text.includes('달성'))app.querySelector('.requests')?.classList.add('celebrate');
+ if(last?.text.includes('달성'))app.querySelector('.requests')?.classList.add('celebrate');
  if(reset)scrollTo(0,0);
  if(!ai){
    const turn=/** @type {HTMLElement} */(app.querySelector('.turn'));
@@ -600,7 +663,8 @@ function drawSelection(){
  const status=Voyage.collection(s,selection);
  collect.disabled=!status.done;cancel.disabled=!count;
  $('picks').innerHTML=selection.map((i,k)=>btn('remove:'+k,orb(i,19)+ico('x',13),'removegem',`aria-label="${N[i]} 보석 한 개 빼기"`)).join('');
- collect.textContent=status.done?count+'개 받고 차례 끝':count?'보석 '+count+'개 선택':'가져오기';
+ collect.textContent=status.done?takeLabel():count?'보석 '+count+'개 선택':'가져오기';
+ updateOutlook(status);
  $('picktext').textContent=status.message;
 }
 function choose(i){
@@ -614,26 +678,59 @@ function choose(i){
  if(!status.ok){$('picktext').textContent=status.message;return;}
  selection.push(i);drawSelection();tone([420+i*55]);
 }
+// 결제 가능한 건물과, 고른 보석을 받은 뒤 가능한 건물을 구분한다.
+function updateOutlook(status){
+ const p=me(),future=status.done?Voyage.afterTake(s,p,selection):null;
+ app.querySelectorAll('.market .port').forEach(el=>{
+   const id=Number(el.getAttribute('data-a').split(':')[1]);
+   const ready=future&&!quote(p,id).ok&&quote(future,id).ok;
+   el.classList.toggle('upcoming',Boolean(ready));
+   el.querySelector('.outlook').toggleAttribute('hidden',!ready);
+ });
+}
+function costRows(id,need){
+ const original=costOf(id),colors=original.map((n,i)=>n?i:-1).filter(i=>i>=0);
+ const row=(title,amount)=>`<tr><th scope="row">${title}</th>${colors.map(i=>'<td>'+amount(i)+'</td>').join('')}</tr>`;
+ return `<table class="costRows" aria-label="건물 할인 계산"><thead><tr><th scope="col">보석</th>${colors.map(i=>`<th scope="col">${orb(i,18)} ${N[i]}</th>`).join('')}</tr></thead>
+ <tbody>${row('원래 가격',i=>original[i])}${row('내 건물 할인',i=>need[i]===original[i]?'0':'−'+(original[i]-need[i]))}${row('할인 후',i=>need[i])}</tbody></table>`;
+}
+function gainLine(id,awards){
+ return ['건물 '+pts(id),...awards.map(i=>Voyage.missions[i].name+' '+Voyage.missions[i].value)].join(' + ')+' = '+(pts(id)+sum(awards.map(i=>Voyage.missions[i].value)))+'점';
+}
 function openPort(id){
  if(!active())return;
  if(modal==='hand')remember(hand);
  const p=me(),c=C[id],q=quote(p,id),t=resultOf(p,id),inHand=p.hand.includes(id),rivals=contenders(p,id);
- const needed=q.missing.map((n,i)=>n?`${N[i]} ${n}개`:'').filter(Boolean).join(', ');
- const free=!sum(q.need),gift=Voyage.bonusMoon(s,p);
- const first=simple();
+ const free=!sum(q.need),gift=Voyage.bonusMoon(s,p),done=Voyage.collection(s,selection).done;
+ const after=selection.length?quote(Voyage.afterTake(s,p,selection),id):null;
+ const payWild=q.pay[4]&&(!after||q.ok)?`<p>${q.ok?q.missing.map((x,i)=>x?N[i]+' '+x+'개':'').filter(Boolean).join(', ')+' 대신 ':''}무지개 보석 ${q.pay[4]}개${q.ok?'를 써요.':'로 부족한 색을 채워요.'}</p>`:'';
+ const summary=q.ok?(free?'보석 없이 지어요. 한 차례를 써요.':'낼 보석 '+gems(q.pay)):
+   after?(!after.ok?'고른 보석 반영 후 '+after.short+'개 부족':done?'고른 보석을 받으면 가격이 맞아요!':'가격이 맞아요! 선택을 마저 끝내세요.'):
+   `${q.pay[4]?'무지개 사용 전':'부족한 보석'} ${gems(q.missing)} · ${q.short}개 더 필요해요`;
+ const warning=s.last>=0&&!q.ok?'이번이 마지막 차례라 다음에 지을 수 없어요.':
+   q.ok&&selection.length?'지금 지으면 고른 보석은 받지 않아요.':
+   !q.ok&&selection.length?(Voyage.overflow(s,p,selection)?'자동 반납 기준이에요. 돌려줄 보석에 따라 달라져요.':inHand?'찜한 건물은 다음 차례에도 남아요.':'다른 선장이 먼저 가져갈 수 있어요.'):
+   q.ok?'':simple()?'한 번에 보석 2개씩 모아요.':'서로 다른 색 3개 또는 4개 이상 남은 같은 색 2개를 모아요.';
+ const keep=!simple()&&!inHand;
+ const choices=q.ok?btn('buy',(free?'보석 없이 짓기':'건물 짓기')+(t.delta?' · ★ +'+t.delta:' · 할인 얻기')+(t.total>=s.config.goal?' · 목표 달성':''),'primary'):
+   done?btn('receive',takeLabel(),'primary'):btn('toBank','보석 고르러 가기','primary');
+ const reserve=keep?btn('reserve','내 건물로 찜하기','soft',p.hand.length===2?'disabled':''):'';
  popup('port',c.name,`
-   <div class="example">${art(id,'mini')}<div><b>${TIERS[c.tier]} 건물 · ${ico('star',16)} ${pts(id)}점</b>
-    <p>원래 가격 ${gems(costOf(id))}</p>${q.saved&&!q.ok?'<p>할인 후 '+gems(q.need)+'</p>':''}</div></div>
-   <div class="forecast"><div><b>${t.delta?'지으면 별 +'+t.delta:'별 대신 할인 받기'}</b><strong>${t.total-t.delta}점 → ${t.total}점</strong></div>
-    <span>${orb(c.bonus,20)} 지으면 ${N[c.bonus]} 보석을 매번 1개씩 아껴요.</span>${t.bonus?'<span> · '+t.prizes.map(mid=>Voyage.missions[mid].name).join('·')+' +'+t.bonus+'점</span>':''}</div>
-   ${q.ok?`<div class="bill">${free?'할인 덕분에 보석을 내지 않아요. 한 차례를 써요.':'낼 보석 '+gems(q.pay)}</div>${q.pay[4]?'<p>'+needed+' 대신 무지개 보석 '+q.pay[4]+'개를 써요.</p>':''}`:
-    `<div class="bill">${q.pay[4]?'무지개 보석을 쓰기 전':'부족한 보석'} ${gems(q.missing)}</div>
-     <p>${q.pay[4]?'무지개 보석 '+q.pay[4]+'개를 쓰면 ':''}<b>${q.short}개</b> 더 필요해요. 이번에 보석을 모으고 다음 차례에 지어요.</p>`}
-   ${!first&&rivals.length?'<p class="rival">'+ico('eye',18)+' 지금 지을 수 있는 상대 · '+rivals.map(x=>esc(x.name)).join(', ')+'</p>':''}
-   ${!q.ok||p.target===id?btn('pin',ico('flag',16)+(p.target===id?'표시 끄기':'필요한 보석 표시')+' · 차례 유지','pinbtn full'):''}
-   ${q.ok?btn('buy',(free?'보석 없이 짓기':'건물 짓기')+(t.delta?' · ★ +'+t.delta:' · 할인 얻기')+(t.total>=s.config.goal?' · 목표 달성':''),'primary full'):btn('toBank','보석 고르러 가기','secondary full')}
-   ${!first&&!inHand?`<div class="safekeep"><p>${p.hand.length===2?'이미 두 장을 찜했어요. 한 장을 먼저 지어요.':'찜한 건물은 다른 사람이 가져갈 수 없어요. 다음 차례부터 보석을 내고 지어요. '+(gift?'부족한 색을 대신할 무지개 보석도 하나 받아요.':'무지개 보석이 없거나 가방이 가득 차서 카드만 받아요.')}</p>
-   ${btn('reserve','나만 살 수 있게 찜하기 · 차례 끝','soft full',p.hand.length===2?'disabled':'')}</div>`:''}`);
+  <div class="portScroll" tabindex="0">
+  <div class="example">${art(id,'mini')}<div><b>${TIERS[c.tier]} 건물 · ${ico('star',16)} ${pts(id)}점</b>
+  <p>${orb(c.bonus,19)} 지으면 ${N[c.bonus]} 보석을 매번 1개씩 아껴요.</p></div></div>
+  <div class="forecast"><div><b>${t.delta?'지으면 별 +'+t.delta:'별 대신 할인 받기'}</b><strong>${t.total-t.delta}점 → ${t.total}점</strong></div>
+   ${t.bonus?'<span>'+gainLine(id,t.prizes)+'</span>':''}</div>
+  ${q.saved?costRows(id,q.need):'<p>원래 가격 '+gems(costOf(id))+'</p>'}
+  <div class="bill" role="status">${summary}</div>${payWild}
+  ${warning?'<p>'+warning+'</p>':''}
+  ${!q.ok||p.target===id?btn('pin',ico('flag',16)+(p.target===id?'표시 끄기':'필요한 보석 표시')+' · 차례 유지','pinbtn inline'):''}
+  ${!simple()&&rivals.length?'<p class="rival">'+ico('eye',18)+' 지금 지을 수 있는 상대 · '+rivals.map(x=>esc(x.name)).join(', ')+'</p>':''}
+  </div><div class="portActions">
+   ${keep?'<p>'+(p.hand.length===2?'이미 두 장을 찜했어요.':s.last>=0?'마지막 차례에 찜하면 지을 기회가 없어요.':'찜하면 차례가 끝나고 나중에 나만 지을 수 있어요. '+(gift?'무지개 보석 +1':'보석이 없거나 가방이 가득 차서 찜만 가능해요.'))+'</p>':''}
+   <div>${choices}${reserve}</div>
+   ${selection.length?btn('reselect','보석 다시 고르기','quiet'):''}
+  </div>`);
 }
 function shield(){
  clearTimeout(timer);close();selection=[];screen='shield';app.className='veil';document.body.className='atsea';
@@ -650,9 +747,9 @@ function result(){
  <p>${goalTitle()} · 모두 ${s.round}번씩 행동했어요.<br>${winners.length>1?'함께 최고 점수를 얻었어요!':sorted[0].total===sorted[1].total?'같은 점수에서 더 적은 건물로 이겼어요.':sorted[0].i!==s.last?'마지막 기회에 역전했어요!':'가장 높은 점수를 얻었어요!'}</p>
  <div class="scores${simple()?' basic':''}"><div><span>선장</span><span>건물 수</span>${simple()?'':'<span>건물 점수</span><span>보너스</span>'}<span>총점</span></div>
  ${sorted.map(v=>btn('view:'+v.i,`<span>${esc(v.name)}</span><span>${v.count}채</span>${simple()?'':`<span>${v.ports}</span><span>${v.bonus}</span>`}<b>${v.total}</b>`,v.won?'win':'')).join('')}</div>
- <p class="tiny">이름을 눌러 각자의 왕국과 기록을 살펴보세요.</p>
+ <p class="lastplay">마지막 행동 · ${esc(s.seats[s.log[0].who].name)} · ${esc(s.log[0].text)}</p>
  <div class="recap">${skyline(s.seats[hero],'end')}${glory(s.seats[hero])}</div>
- ${btn('view:'+hero,s.config.mode==='ai'?'내 왕국 보기':'우승 왕국 보기','secondary full')}
+ <div class="resultlinks">${btn('kingdoms','왕국 비교','secondary')}${btn('challenges:'+hero,'도전 기록','secondary')}</div>
  ${nextGoal?btn('advance','새로운 규칙에 도전 · '+Voyage.modes[nextGoal].name+' '+nextGoal+'점','soft full'):''}
  ${btn('again','같은 설정으로 한 판 더','primary full')}${btn('home','홈으로','quiet')}${btn('log','기록 보기','quiet')}${shared?btn('switch','사용자 전환 · 경기 지우기','secondary full'):''}</section>`;
  scrollTo(0,0);
@@ -667,7 +764,7 @@ function resume(mask=true,reset=true){
 function tools(message=''){
  const transfer=!shared&&storage;
  popup('tools','수업과 저장',`
-   <p>현재 <b>${shared?'공용 기기':storage?'개인 기기':'이 창에서만 진행'}</b> · ${shared?'번호로 참여해요. 사용자 전환이나 새로고침 시 경기가 사라져요.':storage?'4.0과 5.0은 이 브라우저의 같은 사이트에 한 판을 함께 저장해요. 별명에 실명을 쓰지 마세요.':'이 창을 닫거나 새로고침하면 지금 경기가 사라져요.'}</p>
+   <p>현재 <b>${shared?'공용 기기':storage?'개인 기기':'이 창에서만 진행'}</b> · ${shared?'번호로 참여해요. 사용자 전환이나 새로고침 시 경기가 사라져요.':storage?'4.0부터 6.0까지는 이 브라우저의 같은 사이트에 한 판을 함께 저장해요. 별명에 실명을 쓰지 마세요.':'이 창을 닫거나 새로고침하면 지금 경기가 사라져요.'}</p>
    <div class="choices">${btn('wide',wide?'큰 화면 끄기':'큰 화면 켜기','pick '+(wide?'chosen':''),'aria-pressed="'+wide+'"')}${btn('practice','건물 짓기 연습','pick')}</div>
    <p>큰 화면은 글자와 버튼을 키워요. 지원하는 기기에서는 전체 화면으로 열려요.</p>
    <h3>공용 태블릿</h3>
@@ -675,7 +772,7 @@ function tools(message=''){
    ${btn('mode',shared?'개인용으로 돌아가기':'공용 기기 켜기','secondary full',!storage?'disabled':'')}
    ${!storage?'<p>공용 설정을 바꿀 수 없어요. 이전 저장이 남아 있을 수 있으니 이 상태로 기기를 넘기지 마세요.</p>':''}
    ${!shared?`<h3>개인 경기 관리</h3>
-   ${Object.keys(legacy).length?'<p>아래 파일을 내려받아 같은 버전의 달빛 항로에서 ‘백업 열기’로 이어가세요. 5.0 경기를 시작해도 이 기록은 남아요.</p>'+Object.keys(legacy).map(v=>btn(v==='2'?'legacy':'legacy'+v,v+'.0 기록 백업 받기','soft full')).join(''):''}
+   ${Object.keys(legacy).length?'<p>아래 파일을 내려받아 같은 버전의 달빛 항로에서 ‘백업 열기’로 이어가세요. 6.0 경기를 시작해도 이 기록은 남아요.</p>'+Object.keys(legacy).map(v=>btn(v==='2'?'legacy':'legacy'+v,v+'.0 기록 백업 받기','soft full')).join(''):''}
    <p>${invalid?'기록이 손상됐어요. 다시 읽거나 이전 백업을 열어 보세요.':s?'백업 파일에 별명과 찜한 건물도 담겨요. 개인 기기에만 보관하세요.':'저장한 경기가 없어요. 경기 중 홈에 오면 백업할 수 있어요.'}</p>
    ${invalid?btn('reread','저장 다시 읽기','soft full'):''}
    <div class="choices">${btn('export','백업 받기','pick',s?'':'disabled')}${btn('import','백업 열기','pick',transfer?'':'disabled')}</div>
@@ -806,7 +903,8 @@ async function storeState(candidate,fresh=false,planning=false){
    return;
  }
  const changed=!s||candidate.turn!==s.turn||fresh;
- if(!fresh&&!planning&&s)rememberBuild(s,candidate);
+ if(!fresh&&!planning&&s){rememberBuild(s,candidate);focusGoal=-1;}
+ if(fresh)tracked=-1;
  if(changed&&candidate.config.mode==='local')search=null;
  s=candidate;invalid=false;
  if(planning){
@@ -819,7 +917,7 @@ async function storeState(candidate,fresh=false,planning=false){
 
  const event=s.log[0];
  if(!fresh&&s.config.mode==='ai'&&s.phase!=='end'){
-   if(event.text.includes('달성'))announce('목표 완성! '+s.seats[event.who].name+' · '+event.text.split(' · ').slice(2).join(' · '));
+   if(event.text.includes('달성'))announce((recentBuild.get(event.who)?.awards>1?'여러 목표 동시 달성! ':'목표 완성! ')+s.seats[event.who].name+' · '+event.text);
    else if(event.who===0&&!event.text.endsWith('수집'))announce(event.text);
    if(event.who!==0&&s.rev%s.seats.length===0&&s.round===Voyage.aidRound(s.config.goal)&&simple()){
      announce('6라운드 응원 · 뒤 순서에 '+N[s.aid]+' 보석 +1');
@@ -915,9 +1013,31 @@ function action(key,el){
  if(a==='again'){begin(s.config);return;}
  if(a==='resume'){resume();return;}
  if(a==='unlock'){resume(false);return;}
- if(a==='view'){inspect(n);return;}
+ if(a==='view'){if(modal==='kingdoms')remember(kingdoms);inspect(n);return;}
+ if(a==='kingdoms'){kingdoms();return;}
+ if(a==='challenges'||a==='replay'){
+   if(modal==='inspect')remember(()=>inspect(n));
+   if(a==='challenges')challenges(n);else replay(n);
+   return;
+ }
+ if(a==='track'){
+   tracked=tracked===n?-1:n;close();board();drawSelection();focusAction('challenges:0',app);return;
+ }
  if(a==='log'){recordList();return;}
  if(a==='missions'&&!simple()){requests();return;}
+ if(a==='focusGoal'){
+   focusGoal=focusGoal===n?-1:n;
+   close();board();drawSelection();
+   const any=app.querySelector('.related');
+   announce(focusGoal<0?'목표 표시를 껐어요.':any?'금빛 테두리는 목표에 필요한 건물이에요.':'지금은 목표에 맞는 건물이 없어요.');
+   focusAction('missions',app);return;
+ }
+ if(a==='recent'){
+   const event=s.log[0];
+   popup('recent','직전 행동',`<div class="memory">${art(n,'mini')}<p>${esc(s.seats[event.who].name)} · ${esc(event.text)}</p>
+     ${lastChange?.next>=0?'<p>빈자리에 '+C[lastChange.next].name+' 카드가 나왔어요.</p>':''}</div>`);
+   return;
+ }
  if(a==='explain'){explanation();return;}
  if(a==='hand'&&!simple()&&active()){hand();return;}
  if(a==='card'){selectedId=n;openPort(n);return;}
@@ -930,8 +1050,11 @@ function action(key,el){
    drawSelection();focusAction('pick:'+removed,app);break;
  }
  case 'toBank':close();focusAction('pick:'+s.supply.findIndex(Boolean),app)?.scrollIntoView({block:'nearest'});break;
+ case 'reselect':selection=[];close();drawSelection();focusAction('pick:'+s.supply.findIndex(Boolean),app);break;
+ case 'receive':
  case 'collect':
    if(Voyage.collection(s,selection).done){
+     if(a==='receive')close();
      if(Voyage.overflow(s,me(),selection))giveBackDialog();
      else commit({kind:'take',picks:selection.slice()});
    }

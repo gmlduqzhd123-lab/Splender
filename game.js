@@ -1,4 +1,4 @@
-/* 달빛 항로 5.0 · 비용, 할인, 판정과 AI. DOM이나 저장소에 접근하지 않는다. */
+/* 달빛 항로 6.0 · 비용, 할인, 판정과 AI. DOM이나 저장소에 접근하지 않는다. */
 const Voyage=(()=>{
  'use strict';
  const NAMES=['물','숲','빛','불','무지개'];
@@ -71,6 +71,12 @@ const Voyage=(()=>{
        const growth=s.config.goal!==8&&!used.some(x=>!x.points);
        if(growth&&!c.points)value+=3;
        if(!growth&&s.config.goal!==8&&!c.points)value-=8;
+     }
+     // 첫 모험의 초급 두 칸은 보석 2개로 시작한다. 중급과 고급에서는
+     // 여러 색의 할인을 함께 쓸 수 있는 조합을 먼저 보여 준다.
+     if(s.config.goal===8){
+       if(tier===1&&c.points===3&&cost.filter(Boolean).length===3&&!used.some(x=>x.points===3))value+=5;
+       if(tier===2&&c.points===5&&Math.max(...cost)===3&&!used.some(x=>x.points===5))value+=5;
      }
      if(tier===1&&!used.some(x=>x.points===c.points))value+=5;
      if(value>best){best=value;index=i}
@@ -165,7 +171,7 @@ const modes={
  // 결산은 건설 순서와 당시의 할인만으로 다시 계산한다. 4.0 저장도 같은 기준이다.
  function achievements(p,goal){
    const built={route:[],stock:zero(),prizes:[]};
-   let free=0,saved=0,best=-1,peak=0;
+   let free=0,saved=0,best=-1,peak=0,high=0,double=0,highlight=null;
    for(const id of p.route){
      const bill=price(built,id,goal);
      if(!sum(bill.need))free++;
@@ -174,10 +180,30 @@ const modes={
      const awards=p.prizes.filter(mid=>!built.prizes.includes(mid)&&!progress(built,mid).left);
      built.prizes.push(...awards);
      const value=points(id,goal)+sum(awards.map(mid=>missions[mid].value));
-     if(value>=peak){best=id;peak=value}
+     if(cards[id].tier===2)high++;
+     if(awards.length>=2)double++;
+     if(value>=peak){
+       best=id;peak=value;
+       highlight={id,awards,need:bill.need,saved:bill.saved,before:score(built,goal).total-value};
+     }
    }
    const title=p.prizes.length?'목표 달성왕':p.route.some(id=>cards[id].tier===2)?'하늘섬 개척자':free>=2?'보석 절약왕':p.route.length?'건축의 달인':'새내기 선장';
-   return {title,free,saved,peak,best};
+   return {title,free,saved,peak,best,high,double,highlight,colors:discount(p).filter(Boolean).length};
+ }
+ // 최근 기록을 거꾸로 더듬어 같은 횟수를 마친 라운드끼리만 비교한다.
+ function comeback(s,i){
+   if(s.phase!=='end'||!rank(s).some(x=>x.i===i&&x.won))return false;
+   const goal=s.config.goal,values=s.seats.map(p=>score(p,goal).total);
+   if(values.some((n,j)=>j!==i&&n>=values[i]))return false;
+   const lengths=s.seats.map(p=>p.route.length);
+   for(const [step,event] of s.log.entries()){
+     if(event.text.includes(' 건설 · ')){
+       const j=event.who,p=s.seats[j],route=p.route.slice(0,--lengths[j]);
+       values[j]=score({route,prizes:p.prizes.filter(m=>!progress({route},m).left)},goal).total;
+     }
+     if((step+1)%values.length===0&&Math.max(...values)>values[i])return true;
+   }
+   return false;
  }
  function rank(s){
    const rows=s.seats.map((p,i)=>({name:p.name,i,...score(p,s.config.goal),count:p.route.length,won:false}));
@@ -213,6 +239,13 @@ const modes={
      const i=values.indexOf(Math.max(...values));left[i]--;drops.push(i);
    }
    return drops;
+ }
+ // 10개 제한의 자동 반납안과 실제 반납 선택을 같은 계산으로 미리 보여준다.
+ function afterTake(s,p,picks,drops=giveBack(s,p,p.target,picks)){
+   const stock=p.stock.slice();
+   for(const i of drops)stock[i]--;
+   for(const i of picks)stock[i]++;
+   return {...p,stock};
  }
  function mark(before,id){
    const s=copy(before),p=s.seats[s.turn];
@@ -254,7 +287,7 @@ const modes={
        check(s.config.goal!==8&&slot>=0&&p.hand.length<2,'왕국·전략 대결에서 두 장까지 찜할 수 있어요.');
        const gift=bonusMoon(s,p);
        p.hand.push(id);if(gift)p.stock[4]++;
-       text='건물 찜하기 · '+(gift?'무지개 보석 +1':'무지개 보석 없음');
+       text=cards[id].name+' 찜하기 · '+(gift?'무지개 보석 +1':'무지개 보석 없음');
        if(p.bot)reason='다른 사람이 먼저 짓지 못하게 카드를 찜했어요.';
      }else{
        check(kind==='buy');
@@ -264,7 +297,9 @@ const modes={
        s.supply=s.supply.map((n,i)=>n+q.pay[i]);
        p.route.push(id);p.prizes.push(...t.prizes);
        if(own>=0)p.hand.splice(own,1);
-       text=c.name+' 건설 · '+NAMES[c.bonus]+' 1개씩 할인 · '+(t.bonus?t.prizes.map(mid=>missions[mid].name).join('·')+' 달성 · ':'')+'+'+t.delta+'점';
+       const plus=t.prizes.map(mid=>missions[mid].name+' '+missions[mid].value).join(' + ');
+       const gain=plus?' · '+points(id,s.config.goal)+' + '+plus+' = '+t.delta+'점 달성':' · +'+t.delta+'점';
+       text=c.name+' 건설 · '+NAMES[c.bonus]+' 1개씩 할인'+gain;
        if(p.bot)reason=t.bonus?'보너스 목표를 달성해 추가 점수를 받았어요.':c.tier===2?'모아 둔 보석으로 큰 점수를 얻었어요.':'이제 '+NAMES[c.bonus]+' 비용을 하나 더 아껴요.';
      }
      for(const seat of s.seats){
@@ -419,6 +454,6 @@ function validate(s){
    if(best&&!saveFirst&&(!smart||best.t.delta>0||wish.q.ok||wish.q.short>2))return buy();
    return gather(v,wish.id);
  }
- return {achievements,aidRound,eligible,NAMES,TIERS,GOALS,LEVELS,modes,missions,points,needs,progress,owner,moon,bonusMoon,collection,overflow,giveBack,mark,gather,cards,sum,zero,price,discount,preview,score,rank,create,move,validate,view,decide:plan};
+ return {comeback,afterTake,achievements,aidRound,eligible,NAMES,TIERS,GOALS,LEVELS,modes,missions,points,needs,progress,owner,moon,bonusMoon,collection,overflow,giveBack,mark,gather,cards,sum,zero,price,discount,preview,score,rank,create,move,validate,view,decide:plan};
 })();
 if(typeof module!=='undefined')module.exports=Voyage;
