@@ -1,7 +1,7 @@
-/* 달빛 항로 4.0 · 비용, 할인, 판정과 AI. DOM이나 저장소에 접근하지 않는다. */
+/* 달빛 항로 5.0 · 비용, 할인, 판정과 AI. DOM이나 저장소에 접근하지 않는다. */
 const Voyage=(()=>{
  'use strict';
- const NAMES=['물','숲','빛','불','만능'];
+ const NAMES=['물','숲','빛','불','무지개'];
  const TIERS=['초급','중급','고급'], GOALS=[8,12,20], LEVELS=['starter','easy','normal','hard'];
  const sum=xs=>xs.reduce((a,b)=>a+b,0);
  const zero=()=>[0,0,0,0,0];
@@ -43,21 +43,44 @@ const Voyage=(()=>{
    if(!deck.length){s.market[slot]=-1;return}
    const rest=s.market.filter((id,i)=>i!==slot&&id>=0).map(id=>cards[id]);
    const used=rest.filter(c=>c.tier===tier);
-   let best=0,index=0;
+   // 빈 칸의 이전 그림까지 비교한다. 모두 다른 그림만 고르면 9번째 칸이 고정된다.
+   const previous=cards[s.market[slot]];
+   const newArt=used.map(x=>x.art);
+   const prices=used.map(x=>needs(x.id,s.config.goal).join());
+   const colors=used.map(x=>x.bonus);
+   const opening=!previous&&tier===0;
+   let best=-Infinity,index=0;
    for(let i=0;i<deck.length;i++){
-     const c=cards[deck[i]];
-     const value=1+Number(!rest.some(x=>x.art===c.art))*4+
-       Number(!used.some(x=>x.bonus===c.bonus))*2+Number(!used.some(x=>x.cost.join()===c.cost.join()))+
-       Number(first&&sum(c.cost)===2&&c.points)*8;
+     const c=cards[deck[i]],cost=needs(c.id,s.config.goal);
+     let value=0;
+     if(previous){
+       if(previous.art===c.art)value-=100;
+       // 첫 모험에서는 준비하던 할인 색을 다시 노릴 수 있게 하되 같은 가격의 반복은 줄인다.
+       if(s.config.goal===8){
+         if(previous.bonus===c.bonus)value+=4;
+         if(previous.cost.join()===c.cost.join())value-=5;
+       }
+     }
+     if(!newArt.includes(c.art))value+=24;
+     if(!rest.some(x=>x.art===c.art))value+=3;
+     if(!colors.includes(c.bonus))value+=6;
+     if(!prices.includes(cost.join()))value+=3;
+     if(opening&&first&&sum(cost)===2&&c.points)value+=40;
+     if(!tier&&!first){
+       // 기본 이상에서는 별 대신 할인을 얻는 한 칸, 나머지는 점수와 다른 비용 조합.
+       const growth=s.config.goal!==8&&!used.some(x=>!x.points);
+       if(growth&&!c.points)value+=3;
+       if(!growth&&s.config.goal!==8&&!c.points)value-=8;
+     }
+     if(tier===1&&!used.some(x=>x.points===c.points))value+=5;
      if(value>best){best=value;index=i}
-     if(best===(first?16:8))break;
    }
    s.market[slot]=deck.splice(index,1)[0];
  }
 const modes={
-   8:{name:'첫 게임',level:'starter',count:0,extra:3},
-   12:{name:'기본 게임',level:'normal',count:2,extra:2},
-   20:{name:'전략 게임',level:'hard',count:3,extra:2}
+   8:{name:'첫 모험',level:'starter',count:0,extra:3},
+   12:{name:'왕국 대결',level:'normal',count:2,extra:2},
+   20:{name:'전략 대결',level:'hard',count:3,extra:2}
  };
  // 앞 네 칸은 할인, 나머지 세 칸은 단계별 건물 수다.
  const missions=[
@@ -94,8 +117,11 @@ const modes={
    grantAid(s);
    for(let i=0;i<9;i++)refill(s,Math.floor(i/3),i,i<2);
    if(mode.count){
-     const simple=shuffle([0,1,2,3,4],rand);
+     const simple=shuffle(mode.count===2?[0,1,2,3]:[0,1,2,3,4],rand);
      const advanced=shuffle([5,8,9],rand);
+     // 같은 방향으로만 지어 두 목표를 모두 얻는 조합은 피한다.
+     const overlap=mid=>missions[mid].need.filter((n,i)=>n&&missions[simple[0]].need[i]).length;
+     advanced.sort((a,b)=>overlap(a)-overlap(b));
      s.missions=[simple[0],advanced[0]];
      if(mode.count===3)s.missions.push(rand()<.5?6:7);
    }
@@ -136,6 +162,23 @@ const modes={
    const delta=points(id,s.config.goal)+bonus;
    return {delta,bonus,prizes,total:score(p,s.config.goal).total+delta};
  }
+ // 결산은 건설 순서와 당시의 할인만으로 다시 계산한다. 4.0 저장도 같은 기준이다.
+ function achievements(p,goal){
+   const built={route:[],stock:zero(),prizes:[]};
+   let free=0,saved=0,best=-1,peak=0;
+   for(const id of p.route){
+     const bill=price(built,id,goal);
+     if(!sum(bill.need))free++;
+     saved+=bill.saved;
+     built.route.push(id);
+     const awards=p.prizes.filter(mid=>!built.prizes.includes(mid)&&!progress(built,mid).left);
+     built.prizes.push(...awards);
+     const value=points(id,goal)+sum(awards.map(mid=>missions[mid].value));
+     if(value>=peak){best=id;peak=value}
+   }
+   const title=p.prizes.length?'목표 달성왕':p.route.some(id=>cards[id].tier===2)?'하늘섬 개척자':free>=2?'보석 절약왕':p.route.length?'건축의 달인':'새내기 선장';
+   return {title,free,saved,peak,best};
+ }
  function rank(s){
    const rows=s.seats.map((p,i)=>({name:p.name,i,...score(p,s.config.goal),count:p.route.length,won:false}));
    const compare=(a,b)=>b.total-a.total||(s.config.goal===8?0:a.count-b.count);
@@ -158,7 +201,7 @@ const modes={
    }
    if(picks.some(i=>s.supply[i]<picks.filter(x=>x===i).length))return fail('남아 있는 보석을 골라요.');
    const done=start?count===2:count===3||count===2&&distinct===1;
-   const message=done?picks.map(i=>NAMES[i]).join(' + '):start?count?'하나 더 골라요':'두 개 선택':!count?'다른 색 3개 또는 같은 색 2개':count===2?'다른 색 하나 더':s.supply[picks[0]]>=4?'같은 색 하나 또는 다른 색 둘':'다른 색 두 개 더';
+   const message=done?picks.map(i=>NAMES[i]).join(' + '):start?count?'하나 더 골라요':'두 개 선택':!count?'다른 색 3개 또는 4개 이상인 색 2개':count===2?'다른 색 하나 더':s.supply[picks[0]]>=4?'같은 색 하나 또는 다른 색 둘':'다른 색 두 개 더';
    return {ok:true,done,message};
  }
  const overflow=(s,p,picks)=>s.config.limit?Math.max(0,sum(p.stock)+picks.length-10):0;
@@ -203,16 +246,16 @@ const modes={
      }
      for(const i of drops)s.supply[i]++;
      text=act.picks.map(i=>NAMES[i]).join(' + ')+' 수집'+(drops.length?' · '+drops.map(i=>NAMES[i]).join('·')+' 반납':'');
-     if(p.bot)reason=p.hand.includes(act.target)?'맡아둔 건물에 쓸 보석을 모았어요.':'다음에 지을 건물의 보석을 모았어요.';
+     if(p.bot)reason=p.hand.includes(act.target)?'찜한 건물에 쓸 보석을 모았어요.':'다음에 지을 건물의 보석을 모았어요.';
    }else{
      const slot=s.market.indexOf(id),own=p.hand.indexOf(id);
      check(Number.isInteger(id)&&id>=0&&(slot>=0||own>=0),'지금 선택할 수 없는 카드예요.');
      if(kind==='hold'){
-       check(s.config.goal!==8&&slot>=0&&p.hand.length<2,'기본·전략 게임에서 두 장까지 맡아둘 수 있어요.');
+       check(s.config.goal!==8&&slot>=0&&p.hand.length<2,'왕국·전략 대결에서 두 장까지 찜할 수 있어요.');
        const gift=bonusMoon(s,p);
        p.hand.push(id);if(gift)p.stock[4]++;
-       text='카드 맡아두기 · '+(gift?'만능 보석 +1':'만능 보석 없음');
-       if(p.bot)reason='다른 사람이 먼저 짓지 못하게 카드를 맡아뒀어요.';
+       text='건물 찜하기 · '+(gift?'무지개 보석 +1':'무지개 보석 없음');
+       if(p.bot)reason='다른 사람이 먼저 짓지 못하게 카드를 찜했어요.';
      }else{
        check(kind==='buy');
        const q=price(p,id,s.config.goal),t=preview(p,id,s),c=cards[id];
@@ -255,7 +298,7 @@ function validate(s){
    const base=n+modes[goal].extra;
    check(integer(s.aid,0,3));
    check(list(s.supply,4)&&s.supply.every(x=>integer(x,0,base+s.rev))&&(end||sum(s.supply)>=2))
-   if(!end&&goal!==8)check(s.supply.filter(Boolean).length>=3);;
+   if(!end&&goal!==8)check(s.supply.filter(Boolean).length>=3);
    if(!s.rev)check(s.supply.every(x=>x===base));
    check(list(s.market,9)&&list(s.decks,3)&&list(s.log,Math.min(20,s.rev)));
    const valid=id=>integer(id,0,cards.length-1);
@@ -305,7 +348,7 @@ function validate(s){
    });
    return s;
  }
- // 상대의 맡아둔 카드와 목표는 AI에 전달하지 않는다.
+ // 상대의 찜한 카드와 목표는 AI에 전달하지 않는다.
  function view(s){
    const seats=s.seats.map(p=>({route:[...p.route],stock:[...p.stock],prizes:[...p.prizes]}));
    return {rev:s.rev,level:s.config.level,config:copy(s.config),last:s.last,missions:[...s.missions],market:s.market.filter(id=>id>=0),
@@ -364,7 +407,7 @@ function validate(s){
    const buy=()=>({rev,kind:'buy',id:best.id});
    if(v.last>=0||best&&best.t.total>=goal)return best?buy():gather(v,deals[0].id);
    if(goal!==8&&smart&&p.hand.length<2){
-     // 남은 보석 하나를 만능 보석으로 대신할 수 있거나 상대의 승리가 임박한 경우를 고려한다.
+     // 남은 보석 하나를 무지개 보석으로 대신할 수 있거나 상대의 승리가 임박한 경우를 고려한다.
      const option=deals.filter(x=>!x.held&&!x.q.ok&&(x.risk>=15||
        (bonusMoon(v,p)&&others.some(o=>price(o,x.id,goal).ok)&&x.c.tier>0&&x.q.short===1&&(x.t.delta>=3||x.risk>0))))
        .sort((a,b)=>b.rating-a.rating)[0];
@@ -376,6 +419,6 @@ function validate(s){
    if(best&&!saveFirst&&(!smart||best.t.delta>0||wish.q.ok||wish.q.short>2))return buy();
    return gather(v,wish.id);
  }
- return {aidRound,eligible,NAMES,TIERS,GOALS,LEVELS,modes,missions,points,needs,progress,owner,moon,bonusMoon,collection,overflow,giveBack,mark,gather,cards,sum,zero,price,discount,preview,score,rank,create,move,validate,view,decide:plan};
+ return {achievements,aidRound,eligible,NAMES,TIERS,GOALS,LEVELS,modes,missions,points,needs,progress,owner,moon,bonusMoon,collection,overflow,giveBack,mark,gather,cards,sum,zero,price,discount,preview,score,rank,create,move,validate,view,decide:plan};
 })();
 if(typeof module!=='undefined')module.exports=Voyage;
