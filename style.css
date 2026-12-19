@@ -943,7 +943,7 @@ dialog .ledger{margin:10px 0 18px}
 
 /* 5.0 · 건설 결과와 보석 선택 */
 .points em{color:#97ffda;font-style:normal;font-weight:800}
-.orb.c4{background:linear-gradient(135deg,#aaf8ff,#ffdb87,#ffaeda,#b1a0ff);color:#181d39}
+.orb.c5{background:linear-gradient(135deg,#aaf8ff,#ffdb87,#ffaeda,#b1a0ff);color:#181d39}
 .fresh{position:absolute;top:44px;left:6px;font-size:11px;letter-spacing:.04em;background:#ffdc89;color:#382507;border-radius:6px;padding:3px 5px;animation:reveal 2s both}
 .port:has(.fresh) .porttag{animation:returntag 2s both}
 @keyframes reveal{0%,75%{opacity:1}100%{opacity:0;visibility:hidden}}
@@ -1222,3 +1222,126 @@ dialog .ledger{margin:10px 0 18px}
 #mixStatus{font-size:13px;color:#c3d9f0;text-align:center;margin:12px 0}
 @media(max-width:359px){.mixer .actions button{font-size:13px}}
 @media(max-height:480px){.mixer .trackTitle{display:none}.mixrow{margin:0}.mixrow input{height:36px}}
+
+/* 7.0 · 방문객, 색별 원장, 공개 정보 */
+.classicLink{display:block;padding:12px;text-align:center;color:#ffe4a6}
+.styles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.styles .pick{display:flex;flex-direction:column;gap:4px;padding:7px 2px}
+.styles small{font-size:12px}
+.savegem>div,.assets,.assets>span{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.savegem button{min-height:44px;padding:7px 12px}
+.guest{flex:none;vertical-align:middle}
+.rivalLine{display:grid;gap:4px;font-size:13px;color:#e4f5ff;text-align:center}
+.rivalLine small{white-space:normal;overflow-wrap:anywhere;font-size:12px}
+.rivalLine small:last-child{color:#b4d9ed}
+.assets{justify-content:center;gap:5px}
+.assets>span{gap:2px}
+.expert .player{gap:6px;flex-wrap:wrap}
+.expert .players .rivalLine{width:100%}
+.expert .players.n2 .player:has(.rivalLine) .rivalLine{width:auto;flex:1 1 290px}
+.expert .players.n2 .player b{order:1}
+.expert .players .player{align-content:center;padding:6px 10px 10px}
+.expert .shell .requests .request{flex-wrap:wrap;justify-content:center;gap:3px 6px;padding:2px 4px 6px}
+.expert .goalname{font-size:14px;gap:4px;white-space:nowrap}
+.expert .request .race{font-size:12px;color:#d1e5ff}
+.expert .request .needicons{flex-wrap:wrap}
+.expert .shell .market .tier:not(.tier2){grid-template-columns:26px repeat(4,minmax(0,1fr));gap:7px}
+.expert .shell .market .tier2{grid-template-columns:26px repeat(3,minmax(0,1fr));gap:7px}
+.expert .port .fare{padding-inline:3px;gap:4px;justify-content:center}
+.expert .port .fare b{margin-left:0}
+.expert .fare b span{display:none}
+.expert .fare .amt{gap:1px}
+.expert .fare .orb{width:17px;height:17px}
+.expert .resname,.ledger .resname{gap:2px}
+.expert .bank .bin{padding-inline:0}
+.expert .stores .bin .orb{max-width:35px;max-height:35px}
+.expert .bank .bin:disabled:not(.filled){opacity:.7}
+.expert .cargo .ledger{row-gap:4px}
+.power{font-size:14px;font-weight:750;color:#ffdf9f}
+.expert .ledger .district{font-size:12px}
+.expert .ledger .house{display:none}
+.expert .ledger .district i{display:none}
+.expert .requests .goalname b{color:#ffdb8c}
+.balances{grid-template-columns:repeat(5,1fr)}
+#panel[data-mode=drops] .lessonbank{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+#panel .lessonbank .pick{padding-inline:2px}
+html[data-speed="2"] *,html[data-speed="2"] *::after{animation:none!important;transition:none!important}
+html[data-speed="1"] *{animation-duration:.16s!important}
+@media(max-width:1160px){
+ .expert .port .fare{gap:2px;font-size:13px}
+ .expert .port .fare .orb{width:15px;height:15px}
+ .expert .port .fare:has(.amt:nth-of-type(5)) b{position:absolute;right:4px;top:34px;background:#10443f;border-radius:50%}
+ .expert .requests .questname,.expert .requests>svg{display:none}
+ .expert .players.n2 .player:has(.rivalLine) .rivalLine{width:100%;flex:auto;order:2}
+}
+@media(max-width:920px){
+ .expert .players .player .rivalLine{display:none}
+ .expert .shell .players .player{padding:4px 6px 8px;gap:4px}
+ .expert .players.n2 .player{justify-content:space-between}
+ .expert .requests .request{flex-direction:column}
+}
+@media(max-width:680px){
+ .expert .shell .market .tier:not(.tier2){grid-template-columns:16px repeat(4,minmax(0,1fr));gap:4px}
+ .expert .shell .market .tier2{grid-template-columns:16px repeat(3,minmax(0,1fr));gap:4px}
+ .expert .shell .requests .request{gap:2px;padding:1px 1px 5px}
+ .expert .requests .request .race{display:none}
+ .expert .requests .goalname{font-size:12px;gap:2px}
+ .expert .requests .guest{width:16px;height:18px}
+ .expert .size4 .goalname>span{max-width:5em;text-overflow:ellipsis;overflow:hidden}
+ .expert .size4 .goalname .guest{display:none}
+ .expert .shell .requests .needicons{font-size:11px;gap:2px;line-height:1.25}
+ .expert .stores .bin .orb{width:23px;height:23px}
+ .expert .stores .bank{gap:3px}
+ .expert .stores .bank .bin{font-size:12px;gap:2px}
+ .expert .power{font-size:12px}
+ .expert .ledger b{font-size:11px}
+ .expert .stores .cargo .ledger .district{font-size:11px}
+ .expert .shell .market .tier .port .fare{gap:1px 3px;line-height:1.1;flex-wrap:wrap;font-size:12px;padding:2px;height:auto;min-height:var(--bar);position:relative}
+ .expert .market .tier .port.afford .fare b{position:absolute;top:-20px;right:2px;background:#083f36;border-radius:50%}
+ .expert .market .tier .port .fare .amt{gap:0}
+ .expert .shell .market .tier .port .fare .orb{width:14px;height:14px}
+ .expert .market .port .reward>span:not(.orb){display:none}
+ .expert .market .port .points{font-size:13px;left:2px;padding:2px 3px;gap:1px}
+ .expert .market .port .points svg{width:12px}
+ .expert .market .port .points em{font-size:12px}
+ .expert .market .port .reward{right:2px}
+ .expert .market .port .statuschip{font-size:11px;padding:2px 3px;white-space:nowrap}
+ .expert .market .tier .port .island{display:none}
+ .expert .shell .market .tier .port{min-height:94px}
+ .expert .stores .cargo .shortcut{font-size:12px}
+ .expert .bank .bin i{right:0}
+}
+@media(max-width:389px){
+ .expert .stores .bin .orb{width:19px;height:19px}
+ .expert .stores .bank .bin{font-size:11px;gap:1px}
+ .expert .size4 .goalname>span{max-width:4em}
+ .expert .requests .guest{display:none}
+ .expert .shell .market .tier .port .fare{gap:2px}
+ .expert .port .points em{position:absolute;top:21px;left:0;background:#112844;border-radius:8px;padding:1px 3px}
+ .expert .stores .cargo .shortcut .token{display:none}
+}
+
+.tools [data-a=menu]{display:inline-flex}
+.expert .shell .requests:not(.size1):before{content:"방문객";width:17px;line-height:1.25;word-break:break-all}
+@media(min-width:681px){.expert .shell .requests:not(.size1):before{display:none}}
+@media(max-width:680px){
+ .expert .shell .size4 .goalname>span{max-width:none;white-space:normal;text-overflow:clip;line-height:1.2;word-break:keep-all}
+ .expert .requests .goalname b{flex:none}
+ .expert .shell .market .tier .port .fare .amt{white-space:nowrap}
+ .expert .shell .market .tier .port .fare .sr{white-space:nowrap}
+}
+
+.heldCard{display:grid;gap:5px;text-align:center;min-width:0}
+.heldCard small{color:#d6f1ff;overflow-wrap:anywhere}
+.heldCard .port .fare{flex-wrap:wrap;height:auto;min-height:34px;gap:4px}
+.expert .request.done .race{display:block;text-align:center;overflow-wrap:anywhere;color:#94ffdb;white-space:normal}
+#panel[data-mode=drops] .lessonbank .pick{min-width:0}
+#panel[data-mode=port] .costRows th:first-child{word-break:keep-all;max-width:6.5em}
+html[data-speed="2"] .port .fresh{display:none}
+html[data-speed="2"] .port .porttag{opacity:1}
+@media(max-width:680px){
+ .expert .request.done .race{display:block;font-size:11px}
+ .expert .requests .request.done .race{display:block}
+ .expert .shell .market .tier .port:has(.points em) .statuschip{top:43px}
+ .expert .shell .market .tier .port:has(.points em) .porttag{display:none}
+}

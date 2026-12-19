@@ -138,10 +138,12 @@ function orchestra(ctx){
    const play=(name,pitches,spacing,level,offset=0)=>pitches.forEach((pitch,i)=>
      note(fx,name,pitch,time+offset+i*spacing,v*level,1.65,pan));
    switch(type){
-     case 'pick':play('glass',[[74,78,81,83][color]],0,.26);break;
+     case 'pick':play('glass',[[74,78,81,83,86][color]],0,.26);break;
      case 'undo':play('harp',[69,62],.052,.138);break;
      case 'card':play('brush',[49],0,.062);play('wood',[68],0,.116);break;
      case 'take':play('wood',[64,69],.051,.21);play('glass',[78,81],.075,.145,.055);break;
+     case 'secret':play('brush',[50,60],.06,.07);play('glass',[76,71,78],.08,.18);break;
+     case 'return':play('wood',[69,64,59],.06,.2);break;
      case 'hold':play('brush',[50,60],.042,.07);play('harp',[62,69,76],.083,.23);break;
      case 'start':play('harp',[57,62,66,69],.078,.215);play('glass',[74],0,.16,.32);break;
      case 'build':
