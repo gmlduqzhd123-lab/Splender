@@ -299,7 +299,7 @@ const modes={
    if(s.config.limit)return;
    if(s.turn===s.config.first||sum(s.supply)<2)s.supply=s.supply.map(n=>n<2?n+1:n);
  }
- function move(before,act){
+ function move(before,act,finishRound=null){
    check(before.phase==='turn'&&act.rev===before.rev,'이미 끝난 차례예요.');
    const s=copy(before),p=s.seats[s.turn],{kind,id}=act;
    let text='',reason='';
@@ -361,15 +361,15 @@ const modes={
      if(p.bot)reason='왕국 방문객을 초대해서 별을 더 받았어요.';
    }
    s.log.unshift({round:s.round,who:s.turn,text,reason,buy});s.log.length=Math.min(20,s.log.length);s.rev++;
-   if(s.last<0&&score(p,s.config.goal).total>=s.config.goal)s.last=s.turn;
+   if(!finishRound&&s.last<0&&score(p,s.config.goal).total>=s.config.goal)s.last=s.turn;
    const next=(s.turn+1)%s.seats.length;
-   if(next===s.config.first&&s.last>=0){s.phase='end';return s}
+   if(next===s.config.first&&(finishRound?finishRound(s):s.last>=0)){s.phase='end';return s}
    s.turn=next;
    if(next===s.config.first){s.round++;grantAid(s)}
    supplyHelp(s);
    return s;
  }
-function validate(s){
+function validate(s,classroom=false){
    const integer=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b;
    const list=(a,min,max=min)=>Array.isArray(a)&&integer(a.length,min,max);
    const keys=(o,names)=>o&&Object.keys(o).sort().join(' ')===names;
@@ -399,7 +399,7 @@ function validate(s){
      check(keys(p,'bot hand lost name prizes route stock target visits')&&typeof p.name==='string'&&p.name.trim()&&p.name.length<=13);
      check(p.name===names[i]&&p.bot===(mode==='ai'&&i>0));
      const actions=Math.floor(s.rev/n)+Number(offset(i)<s.rev%n);
-     check(list(p.hand,0,goal===8?0:2)&&list(p.route,0,goal+25)&&p.hand.length+p.route.length<=actions);
+     check(list(p.hand,0,goal===8?0:2)&&list(p.route,0,classroom?sum(counts):goal+25)&&p.hand.length+p.route.length<=actions);
      const gift=Number(s.round>=aidRound(goal)&&eligible(s,i));
      check(list(p.stock,6)&&p.stock.every((x,k)=>integer(x,0,actions*2+Number(k===aidColor(s,i))*gift))&&p.stock[5]<=p.route.length+p.hand.length);
      if(goal===8)check(!p.stock[4]&&!p.stock[5]);
@@ -429,9 +429,10 @@ function validate(s){
        if(!progress(p,mid).left)check(p.visits.at(-1)?.rev===s.rev-((s.rev-1-offset(j)+n)%n));
      }
    }
-   const reached=s.seats.map((p,i)=>score(p,goal).total>=goal?i:-1).filter(i=>i>=0).sort((a,b)=>offset(a)-offset(b));
+   if(classroom)check(s.last===-1&&(!end||s.rev%n===0));
+   const reached=classroom?[]:s.seats.map((p,i)=>score(p,goal).total>=goal?i:-1).filter(i=>i>=0).sort((a,b)=>offset(a)-offset(b));
    check(s.last===(reached[0]??-1));
-   check(end===(s.last>=0&&s.rev%n===0));
+   if(!classroom)check(end===(s.last>=0&&s.rev%n===0));
    for(const i of reached){
      check(end||offset(i)<s.rev%n);
      const p=s.seats[i],rev=s.rev-((s.rev-1-offset(i)+n)%n);

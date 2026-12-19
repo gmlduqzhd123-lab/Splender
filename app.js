@@ -1,6 +1,6 @@
 (() => {
 'use strict';
-if(typeof Voyage==='undefined'||typeof Archive==='undefined')return;
+if(typeof Voyage==='undefined'||typeof Archive==='undefined'||typeof Lesson==='undefined'||typeof SchoolUI==='undefined')return;
 const {cards:C,NAMES:N,sum,zero,TIERS,LEVELS,score,price,preview,rank,discount}=Voyage;
 const $=id=>document.getElementById(id), app=$('app'), panel=/** @type {HTMLDialogElement} */ ($('panel'));
 const esc=x=>String(x).replace(/[&<>"']/g,t=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[t]));
@@ -41,7 +41,7 @@ function wantsGuide(){
  try{return sessionStorage.getItem(guideKey)!=='skip'}catch{return true}
 }
 function setGuide(enabled){
- guided=enabled;
+ guided=enabled;if(course)return;
  try{sessionStorage.setItem(guideKey,enabled?'show':'skip')}catch{/* 이 화면에서만 적용 */}
 }
 const gemNames=['물의 보석','숲의 보석','빛의 보석','불의 보석','바람의 보석','무지개 보석'];
@@ -73,6 +73,7 @@ function load(){
   }catch{storage=false;raw=null;}
 
   shared=Archive.shared(raw);
+  if(shared&&restore8)forgetClass();
   try{s=raw!==null&&!shared?Voyage.validate(JSON.parse(raw)):null;}catch{invalid=true;s=null;}
 }
 function resetPrivate(){
@@ -120,7 +121,7 @@ function refreshMix(){
  mute.innerHTML=ico(off?'on':'off',18)+(off?'전체 소리 켜기':'모두 음소거');
  const preview=panel.querySelector('[data-a=listen]');
  if(preview)preview.textContent=listening?'음악 멈추기':'음악 미리 듣기';
- $('mixStatus').textContent=mix.failed?'소리를 지원하지 않는 환경이에요.':off?'음소거 중 · 음량을 바꾸면 다시 들려요.':mix.persistent?'이 브라우저에 음량을 기억해요.':'설정을 저장할 수 없어 이 창에서만 적용해요.';
+ $('mixStatus').textContent=mix.failed?'소리를 지원하지 않는 환경이에요.':off?'음소거 중 · 음량을 바꾸면 다시 들려요.':course?'소리 변경은 이번 수업에만 적용해요.':mix.persistent?'이 브라우저에 음량을 기억해요.':'설정을 저장할 수 없어 이 창에서만 적용해요.';
 }
 function soundPanel(){
  if(modal==='menu')remember(menu);
@@ -158,7 +159,8 @@ function playTurn(event,fresh,held){
  if(!audio)return;
  if(s.phase==='end'){
    audio.scene(false);
-   audio.play(s.config.mode==='local'||rank(s).some(x=>x.i===0&&x.won)?'win':'finish');
+   const won=course?.prefs.mode===3?Lesson.team(s,course.prefs).won:s.config.mode==='local'||rank(s).some(x=>x.i===0&&x.won);
+   audio.play(won?'win':'finish');
    return;
  }
  if(fresh){audio.play('start');return;}
@@ -199,6 +201,226 @@ function ask(text,ok,action){
   popup('ask','확인해 주세요',`<p>${text}</p><div class="actions">${btn('close','취소','soft')}${btn('ok',ok,'primary')}</div>`);
 }
 
+// 일반 경기와 수업은 서로 다른 저장 수명과 복구 절차를 사용한다.
+const school=SchoolUI({btn,ico,orb,art,esc,gems,glory,skyline});
+const classKey='moonroute-school-8',prefsKey=classKey+'-prefs',epochKey=classKey+'-reset';
+let course=null,plain=null,form,seed8,recover=false,step8=0,clockTimer,student=0,notes=[],restore8=null,epoch='',undoText='',undoRev=-1,classWarning='';
+const demo=()=>course?.prefs.mode===4;
+const lastRound=()=>course?Lesson.last(s,course):s.last>=0;
+const pointRace=()=>!course||course.prefs.end==='points'&&course.prefs.mode!==3;
+const targetScore=()=>course?.prefs.end==='points'?course.prefs.limit:s.config.goal;
+function forgetClass(all=false){
+ try{sessionStorage.removeItem(classKey);}catch{/* 임시 저장 불가 */}
+ if(all)try{localStorage.setItem(epochKey,String(Date.now())+'-'+Lesson.seed());}catch{/* 현재 기기 탭만 지움 */}
+ restore8=null;
+}
+function discoverClass(){
+ let value;
+ try{value=sessionStorage.getItem(classKey);}catch{return;}
+ try{
+   if(!value)return;
+   const item=JSON.parse(value);
+   if(shared||item.epoch!==(localStorage.getItem(epochKey)||'')){forgetClass();return;}
+   restore8=Lesson.restore(item.data);
+ }catch{forgetClass();classWarning='수업 임시 기록이 만료되었거나 읽을 수 없어요. 일반 기록은 그대로예요.';}
+}
+function backupClass(){
+ if(!course||!recover)return;
+ try{
+   if(epoch!==(localStorage.getItem(epochKey)||''))throw Error();
+   sessionStorage.setItem(classKey,JSON.stringify({epoch,data:Lesson.save(s,course)}));
+ }catch{
+   forgetClass();recover=false;classWarning='수업을 임시 저장하지 못했어요. 이 탭을 닫거나 새로고침하면 사라져요.';
+   announce(classWarning);
+ }
+}
+function setupClass(expanded=false,notice=''){
+ popup('classSetup','수업 시작하기',school.setup(form,recover,expanded,notice));
+}
+function classroom(){
+ form=Lesson.preset();seed8=Lesson.seed();recover=false;
+ try{const v=localStorage.getItem(prefsKey);if(v&&!shared)form=Lesson.check(JSON.parse(v));}catch{/* 기본값 사용 */}
+ setupClass();
+}
+function showLink(hash=location.hash){
+ if(!hash.startsWith('#school8='))return;
+ try{
+   const pair=Lesson.decode(hash);
+   form=pair.prefs;seed8=pair.id;recover=false;
+   popup('join','선생님의 수업',`<h3>${school.name(form)}</h3><p>${form.same?'친구들과 같은 판':'새로운 판'}에서 시작해요. 이 기기에서만 진행해요. 새로고침하면 수업이 사라져요.</p>${btn('scGo',ico('play')+'수업 참여하기','primary full')}`);
+ }catch{popup('join','수업 링크를 확인해 주세요','<p>주소가 잘렸거나 지원하지 않는 설정이에요. 선생님의 QR 코드를 다시 찍어 주세요.</p>'+btn('close','홈으로','primary full'));}
+}
+function shareClass(){
+ const hash=Lesson.encode(form,seed8);
+ const url=(location.protocol==='file:'?document.documentElement.dataset.qrUrl:location.href.split(/[?#]/)[0])+hash;
+ const qr=window['qrcode'](0,'M');qr.addData(url);qr.make();
+ remember(()=>setupClass());
+ popup('classQR','수업 QR',`<p>${school.name(form)} · ${form.same?'같은 시작판':'무작위 시작판'}</p>
+   <div class="scQR" role="img" aria-label="수업 설정 QR 코드">${qr.createSvgTag({cellSize:6,margin:24,scalable:true})}</div>
+   <input id="classLink" aria-label="수업 주소" readonly value="${esc(url)}">${btn('scCopy','주소 복사','primary full')}
+   <p id="copyStatus" role="status">설정만 공유해요. 타이머와 결과는 기기별로 달라요. ${location.protocol==='file:'?'QR은 공개 사이트 8.0부터 연결돼요. 파일로 진행하면 아래 코드를 함께 사용하세요.':''}</p><p>오프라인 수업 코드 · <strong class="scCode">${hash.slice(9)}</strong></p>${btn('close','설정으로 돌아가기','quiet full')}`);
+}
+function classTick(){
+ if(!course||course.paused||s.phase==='end')return;
+ if($('clock'))$('clock').textContent=school.clock(course);
+ if($('classRound'))$('classRound').textContent=school.short(s,course);
+ if(course.deadline&&Date.now()>=course.deadline&&!course.stop){
+   course.stop=s.round;backupClass();announce('시간이 다 됐어요. 지금 라운드까지 마쳐요.');
+ }
+}
+function enterClass(pair){
+ clearInterval(clockTimer);clearTimeout(timer);
+ if(!course)plain={s,wide,collapsed,guided,speed,invalid,storage,raw,fullscreen:!!document.fullscreenElement};
+ resetPrivate();close();undoText='';classWarning='';student=0;
+ course=pair.lesson;s=pair.s;
+ guided=course.prefs.hints===2;
+ notes=s.seats.map(()=>({tags:[],text:['','']}));
+ wide=demo()||plain.wide;collapsed=wide;document.documentElement.classList.toggle('wide',wide);
+ audio?.pause(document.hidden);audio?.classroom(course.prefs.quiet);audio?.unlock();
+ if(recover)try{epoch=localStorage.getItem(epochKey)||'';}catch{recover=false;classWarning='복구 기능이 차단되어 이 탭에서만 진행해요.';}
+ backupClass();clockTimer=setInterval(classTick,500);
+ resume(!demo());
+ if(course.paused)pauseClass();
+ if(classWarning)announce(classWarning);
+}
+function runClass(){
+ const invited=modal==='join';
+ const start=()=>{
+   forgetClass();
+   if(!shared&&!invited&&!location.hash.startsWith('#school8='))try{localStorage.setItem(prefsKey,JSON.stringify(form));}catch{/* 이번에만 적용 */}
+   enterClass(Lesson.start(form,form.same?seed8:Lesson.seed()));
+ };
+ if(restore8)ask('이 탭에 남은 이전 수업을 지우고 새 수업을 시작할까요?','새 수업 시작',start);
+ else start();
+}
+function exitClass(clear=true){
+ clearInterval(clockTimer);clearTimeout(timer);
+ if(clear)forgetClass();
+ notes=[];course=null;audio?.scene(false);audio?.classroom(null);audio?.pause(document.hidden);
+ const fullscreen=plain.fullscreen;
+ ({s,wide,collapsed,guided,speed,invalid,storage,raw}=plain);plain=null;
+ document.documentElement.classList.toggle('wide',wide);document.documentElement.dataset.speed=String(speed);
+ if(!fullscreen&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+ try{if(storage&&localStorage.getItem(KEY)!==raw)load();}catch{/* 일반 경기는 메모리에 유지 */}
+ if(location.hash.startsWith('#school8='))try{history.replaceState(history.state,'',location.pathname+location.search);}catch{/* 주소 변경 차단 */}
+ classWarning='';recover=false;home();
+}
+function endPrompt(){
+ if(course.paused)remember(pauseClass);
+ ask('이 수업의 진행 기록과 돌아보기 글을 지워요. 저장한 결과 그림은 기기에 남아요.','지우고 홈으로',()=>exitClass());
+}
+function pauseClass(){
+ if(!course.paused){Lesson.pause(course);backupClass();}
+ audio?.pause(true);
+ popup('paused','수업을 멈췄어요',`<p>${school.name(course.prefs)} · ${s.round}라운드</p>
+ <p>${recover?'마지막으로 확정한 차례를 이 탭에 임시 저장했어요.':'새로고침하면 수업이 사라져요.'}</p>
+ ${btn('scContinue','계속하기','primary full')}
+ ${btn('scFinish','이번 라운드로 마치기','secondary full',course.stop?'disabled':'')}
+ ${btn('scFull',wide&&document.fullscreenElement?'큰 화면 끄기':'전자칠판 · 전체 화면','soft full')}
+ ${btn('scReplay','같은 시작판으로 다시','soft full')}
+ ${btn('scLeave','수업 기록 지우고 홈으로','quiet full')}`,false);
+}
+function proceed(){
+ Lesson.pause(course);close();backupClass();audio?.pause(document.hidden);
+ if(screen==='board'){board();drawSelection();}
+ else shield();
+}
+function showResult(i){
+ student=i;
+ app.innerHTML=school.dashboard(s,course,i,notes[i]);
+ scrollTo(0,0);
+}
+function study(pick=-1){popup('study','게임 배우기',school.lesson(step8,pick));}
+function zoomClass(){
+ popup('zoom','함께 살펴보기',`<div class="scPicks">${s.supply.map((n,i)=>btn('scGem:'+i,orb(i,30)+N[i]+' '+n,'pick')).join('')}</div>
+ <h3>먼저 한 장을 골라 다음 변화를 예상해 봐요.</h3>
+ <div class="scGrid">${s.market.filter(id=>id>=0).map(id=>btn('scFocus:'+id,art(id,'mini')+C[id].name,'soft')).join('')}</div>`);
+}
+function scAction(a,b,n,d,k,key){
+ switch(a){
+ case 'school':classroom();break;
+ case 'scSet':{
+   const top=panel.scrollTop,expanded=panel.querySelector('details').open;
+   if(b==='grade')form=Lesson.preset(k);
+   else form[b]=Number.isNaN(k)?d:k;
+   if(b==='mode')form.count=k===2||k===3?4:2;
+   if(b==='end')form.limit={rounds:6+2*form.grade,minutes:15,points:Voyage.GOALS[form.grade],teacher:0}[d];
+   setupClass(expanded);panel.scrollTop=top;focusAction(key);break;
+ }
+ case 'scReset':
+   form=Lesson.preset();recover=false;
+   try{localStorage.removeItem(prefsKey);}catch{/* 이번에만 초기화 */}
+   setupClass(false,'추천 설정을 불러왔어요.');break;
+ case 'scRecover':{
+   const top=panel.scrollTop;recover=!shared&&!recover;
+   setupClass(true,shared?'공용 기기에서는 복구를 켤 수 없어요.':'');panel.scrollTop=top;focusAction(a);break;
+ }
+ case 'scShare':shareClass();break;
+ case 'scCode':{
+   const code=/** @type {HTMLInputElement} */($('schoolCode')).value.trim().toLowerCase();
+   try{
+     Lesson.decode('#school8='+code);showLink('#school8='+code);
+   }catch{$('codeError').textContent='코드를 확인해 주세요. 영문과 숫자, 가운데 선까지 입력해요.';}
+   break;
+ }
+ case 'scCopy':{
+   const input=/** @type {HTMLInputElement} */($('classLink')),message=$('copyStatus');
+   const fallback=()=>{input.select();message.textContent='선택된 주소를 복사해 주세요.';};
+   if(navigator.clipboard)navigator.clipboard.writeText(input.value).then(()=>message.textContent='주소를 복사했어요.',fallback);else fallback();break;
+ }
+ case 'scGo':runClass();break;
+ case 'scResume':{
+   restore8=null;discoverClass();
+   if(!restore8){home();break;}
+   const pair=restore8;restore8=null;recover=true;enterClass(pair);break;
+ }
+ case 'scForget':ask('이전 수업 임시 기록을 모두 지울까요?','지우기',()=>{forgetClass();home();});break;
+ case 'scLearn':step8=0;study();break;
+ case 'scAnswer':study(n);break;
+ case 'scNext':if(++step8>6)close();else study();break;
+ case 'scPrev':step8--;study();break;
+ case 'scWait':popup('waiting','다음 한 수 생각하기',school.wait(s,course));break;
+ case 'scPause':pauseClass();break;
+ case 'scFull':
+   wide=!document.fullscreenElement;collapsed=wide;document.documentElement.classList.toggle('wide',wide);
+   if(wide)document.documentElement.requestFullscreen?.().then(pauseClass).catch(()=>announce('전체 화면을 쓸 수 없어 글자와 버튼을 키웠어요.'));
+   else document.exitFullscreen().then(pauseClass).catch(()=>announce('전체 화면 종료가 제한돼요.'));
+   break;
+ case 'scContinue':proceed();break;
+ case 'scFinish':
+   remember(pauseClass);ask('모두 같은 횟수로 행동한 뒤 결과를 볼까요?','이번 라운드로 마치기',()=>{course.stop=s.round;proceed();});break;
+ case 'scReplay':
+ case 'scAgain':
+   if(course.paused)remember(pauseClass);
+   ask('기록과 돌아보기 글을 지우고 같은 시작판에서 다시 할까요?','다시 시작',()=>enterClass(Lesson.start(course.prefs,course.id)));break;
+ case 'scLeave':endPrompt();break;
+ case 'scResult':showResult(n);focusAction(key,app);break;
+ case 'scPng':
+   try{school.png(s,course,student,notes[student]);announce('그림 저장을 요청했어요. 다운로드를 확인해 주세요.');}catch{announce('그림을 만들지 못했어요. 화면을 캡처해 주세요.');}break;
+ case 'scMath':popup('math','수학 미션',school.math(s,course).content);break;
+ case 'scNum':{
+   const {content,correct}=school.math(s,course,n);
+   popup('math','수학 미션',content);
+   if(correct){course.questions.push(s.rev);backupClass();board();drawSelection();}
+   break;
+ }
+ case 'scZoom':zoomClass();break;
+ case 'scGem':
+   remember(zoomClass);popup('spot',N[n]+' 보석',`<div class="scStudy">${orb(n,112)}<h3>공용 창고 ${s.supply[n]}개 · 내 보석 ${me().stock[n]}개</h3><p>${N[n]} 보석을 쓰는 건물을 찾아봐요.</p></div>`);break;
+ case 'scFocus':
+   remember(zoomClass);popup('spot',C[n].name,`<div class="scStudy">${art(n,'mini')}<h3>별 ${pts(n)}점 · ${N[C[n].bonus]} 할인 +1</h3>${school.visual(n,quote(me(),n),s.config.goal)}<p>이 카드를 지으면 다음에는 무엇을 더 싸게 지을까요?</p></div>`);break;
+ case 'scUndo':{
+   if(!demo()||!s.rev)return;
+   undoText=s.log[0].text;undoRev=s.rev;
+   const data=JSON.parse(Lesson.save(s,course));
+   const last=data.actions.pop();data.mark=last.mark;data.stop=0;
+   data.questions=data.questions.filter(rev=>rev<s.rev);
+   const state=Lesson.restore(JSON.stringify(data));
+   course=state.lesson;s=state.s;resetPrivate();backupClass();resume(false);break;
+ }
+ }
+}
+
 function home(){
   audio?.scene(false);
   clearTimeout(timer);close();resetPrivate();screen='home';locked=false;selection=[];
@@ -206,13 +428,16 @@ function home(){
   const resume=s&&s.phase!=='end';
   app.innerHTML=`<div class="soundtop">${btn('tools',ico('tune',17)+(shared?'공용 기기':'수업·저장'),'toolmenu')}<button class="toolmenu" data-ys-install>📲 <span class="ys-w">앱 </span>설치</button><button class="toolmenu" data-qr aria-label="QR 코드로 접속">📱 QR</button>${titleSound()}</div>
   <section class="welcome">${mark}
-  <h1>달빛 항로</h1><div class="eng">하늘 왕국의 보석 · 7.0</div>
+  <h1>달빛 항로</h1><div class="eng">하늘 왕국의 보석 · 8.0</div>
   <p>보석을 모아 건물을 지어요.<br>할인을 쌓고 별을 모아 내 왕국을 완성해요!</p>
   <div class="menu">
+    ${restore8?'<div class="scSaved">'+btn('scResume','수업 이어하기','secondary')+btn('scForget','기록 지우기','quiet')+'</div>':''}
+    ${classWarning?'<p role="alert">'+esc(classWarning)+'</p>':''}
     ${btn(resume?'resume':'quick',ico(resume?'ship':'play',22)+(resume?'이어하기':'첫 모험 시작 · 별 8개')+ico('arrow',19),'primary big')}
     ${resume?`<small>${s.config.mode==='ai'?'AI 대전':'한 기기 대전'} · ${s.seats.length}인 · ${s.round}라운드 · 목표 ${s.config.goal}점</small>`:''}
-    ${btn('setup',ico('users')+(resume?'새 게임 설정':'게임 선택 · 설정')+'<small>2~4인</small>','secondary big')}
-    <div class="homehelp">${btn('practice',ico('map',18)+'건물 짓기 연습','quiet')}${btn('rules',ico('book',18)+'게임 방법','quiet')}</div>
+    ${btn('school',ico('book')+'수업 시작하기<small>함께 · 협동</small>','secondary big school')}
+    ${btn('setup',ico('users')+(resume?'새 게임 설정':'친구와 대결 · 설정')+'<small>2~4인</small>','secondary big')}
+    <div class="homehelp">${btn('scLearn','게임 배우기','quiet')}${btn('practice',ico('map',18)+'짓기 연습','quiet')}${btn('rules',ico('book',18)+'게임 방법','quiet')}</div>
     ${legacy[4]&&!shared?classicLink:!s&&!shared&&Object.keys(legacy).length?btn('tools','이전 경기 백업 안내','quiet'):''}
     ${s&&s.phase==='end'?btn('result','지난 결과 보기','quiet'):''}
     ${shared?btn('switch','사용자 전환 · 경기 지우기','quiet'):''}
@@ -252,7 +477,7 @@ function begin(config){
 function rules(){
  const g=s?.config.goal||8,first=g===8;
  popup('rules','게임 방법',`
-   <p class="intro"><b>${Voyage.modes[g].name} · 별 ${g}개</b>가 목표예요. 내 차례에 할 일은 한 가지예요. 보석은 쓰면 사라지지만 건물의 할인은 끝까지 남아요.</p>
+   <p class="intro"><b>${course?school.name(course.prefs):Voyage.modes[g].name+' · 별 '+g+'개'}</b>가 목표예요. 내 차례에 할 일은 한 가지예요. 보석은 쓰면 사라지지만 건물의 할인은 끝까지 남아요.</p>
    <div class="guide"><b>1</b><p><strong>보석 가져오기</strong>${first?'원하는 보석 두 개를 골라요. 같은 색도 괜찮아요.':'다른 색 3개를 골라요. 한 색이 4개 이상 남았다면 그 색만 2개 가져와도 돼요.'} 선택을 확정하면 차례가 끝나요. 가격이 맞는 건물은 내 차례에 따로 지어요.</p></div>
    <div class="guide"><b>2</b><p><strong>건물 짓기</strong>카드 아래 보석을 내면 왼쪽 위 별을 얻고 오른쪽 위 색을 앞으로 한 개씩 아껴요. 카드 아래에는 할인을 뺀 가격이 보여요. 초록 체크가 있으면 지을 수 있어요. ${first?'':'별이 0개인 건물도 계속 할인해 줘요.'}</p></div>
    ${first?'':`<div class="guide"><b>3</b><p><strong>내 건물로 찜하기</strong>지금은 짓지 않고 따로 보관해요. 다른 사람은 가져갈 수 없어요. 두 장까지 찜할 수 있고, 지을 때 보석을 내요. 남은 무지개 보석이 있으면 한 개 받아요. 부족한 색을 알아서 대신해요.</p></div>
@@ -260,9 +485,9 @@ function rules(){
    ${g===20?'<p><b>비밀 설계도</b> · 내 찜에서 단계를 고르면 맨 위 뒷면 카드 한 장을 받아요. 결과는 나만 볼 수 있어요.</p>':''}
    ${!first?'<p>무지개까지 10개만 보관해요. 넘치면 가진 일반 보석을 골라 돌려줘요. 이미 10개면 찜해도 무지개를 받지 않아요. 건물을 지을 때 무지개로 아낄 색도 고를 수 있어요.</p>':''}
    <h3>비용과 보급</h3><p>할인이 쌓이면 무료로 지을 수도 있어요. 쓴 보석은 공용 창고에 돌아가요. ${first?'한 바퀴 돌면 두 개 미만인 색에 하나씩 채워요. 보석이 두 개도 없으면 바로 보충해요.':'자동 보충은 없어요. 남은 색이 세 가지보다 적으면 남은 색을 하나씩 받아요. 모두 바닥나면 한 개를 돌려줘서 창고를 열 수 있어요.'}</p>
-   <h3>마지막 차례</h3><p>둘이면 두 번째, 셋 이상이면 뒤의 두 사람이 ${first?'10라운드에':'처음에'} 보석 하나를 더 받아요. 별 ${g}개에 도달하면 그 라운드의 남은 사람까지 마쳐요. 별이 가장 많으면 승리! ${first?'동점이면 함께 이겨요.':'동점이면 건물을 더 적게 지은 쪽이 승리해요. 개수까지 같으면 함께 이겨요.'}</p>
-   ${first&&active()?btn('guide',guided?'첫 모험 안내 끄기':'첫 모험 안내 다시 켜기','soft full'):''}
-   ${btn('practice',ico('book')+'건물 짓기 연습','secondary full')}${btn('close','알겠어요','primary full')}`);
+   <h3>마지막 차례</h3><p>둘이면 두 번째, 셋 이상이면 뒤의 두 사람이 ${first?'10라운드에':'처음에'} 보석 하나를 더 받아요. ${course?'수업 종료 기준에 도달하면':'별 '+g+'개에 도달하면'} 그 라운드의 남은 사람까지 마쳐요. ${course?.prefs.mode===3?'모두 함께 팀 목표를 채워요.':`별이 가장 많으면 승리! ${first?'동점이면 함께 이겨요.':'동점이면 건물을 더 적게 지은 쪽이 승리해요. 개수까지 같으면 함께 이겨요.'}`}</p>
+   ${!course&&first&&active()?btn('guide',guided?'첫 모험 안내 끄기':'첫 모험 안내 다시 켜기','soft full'):''}
+   ${course?'':btn('practice',ico('book')+'건물 짓기 연습','secondary full')}${btn('close','알겠어요','primary full')}`);
 }
 const pts=id=>Voyage.points(id,s.config.goal);
 const costOf=id=>Voyage.needs(id,s.config.goal);
@@ -418,7 +643,7 @@ function badges(i){
  return [
   ['무료 건설',a.free,3],[simple()?'네 색 할인':'다섯 색 할인',a.colors,simple()?4:5],
   ...(!simple()?[['손님 두 명 초대',s.seats[i].prizes.length,2]]:[]),
-  ['역전승',Number(Voyage.comeback(s,i)),1],['최고 단계 건물',a.high,3],['보석 절약',a.saved,20]
+  ...(course?.prefs.mode===3?[]:[['역전승',Number(Voyage.comeback(s,i)),1]]),['최고 단계 건물',a.high,3],['보석 절약',a.saved,20]
  ].map(([name,value,limit])=>({name,value:Number(value),limit:Number(limit)}));
 }
 function challenges(i){
@@ -433,7 +658,7 @@ function challenges(i){
 }
 function glory(p){
  const i=s.seats.indexOf(p),a=Voyage.achievements(p,s.config.goal);
- return `<div class="glory"><strong>${ico('star',16)} ${esc(p.name)} · ${Voyage.comeback(s,i)?'대역전의 주인공':a.title}</strong>
+ return `<div class="glory"><strong>${ico('star',16)} ${esc(p.name)} · ${course?.prefs.mode!==3&&Voyage.comeback(s,i)?'대역전의 주인공':a.title}</strong>
  <span>${stage(p)} · 무료 건설 ${a.free}회 · 보석 ${a.saved}개 절약</span>
  ${a.best>=0?btn('replay:'+i,'최고의 한 수 · '+C[a.best].name+' +'+a.peak+'점 '+ico('arrow',16),'replay'):''}</div>`;
 }
@@ -549,12 +774,12 @@ function rivalLine(o,i){
 }
 function players(){
  return s.seats.map((o,i)=>{
-   const v=totalOf(o).total,left=Math.max(0,s.config.goal-v);
+   const v=totalOf(o).total,left=Math.max(0,targetScore()-v);
    return btn('view:'+i,`<span class="avatar a${i}">${ico(o.bot?'ship':'flag',17)}</span>
     <span class="pname">${esc(o.name)}${o.bot?' · AI':''}<small>${getsAid(i)?'응원 보석 · '+N[Voyage.aidColor(s,i)]+' 1개':'건물 '+o.route.length+'채'+(o.hand.length?' · 찜 '+o.hand.length+'장':'')}</small></span>
-    <b>${ico('star',15)}${v}<span class="sr">점, 왕국 보기</span><em class="remain">${left?left+'개 더':'달성!'}</em></b>
-    ${rivalLine(o,i)}<span class="meter"><i style="width:${100*v/s.config.goal}%"></i></span>`,
-    'player '+(left<=3?'near ':'')+(i===s.turn?'active':''));
+    <b>${ico('star',15)}${v}<span class="sr">점, 왕국 보기</span><em class="remain">${pointRace()?left?left+'개 더':'달성!':o.route.length+'채'}</em></b>
+    ${rivalLine(o,i)}<span class="meter"><i style="width:${Math.min(100,100*v/targetScore())}%"></i></span>`,
+    'player '+(pointRace()&&left<=3?'near ':'')+(i===s.turn?'active':''));
  }).join('');
 }
 function hand(){
@@ -564,7 +789,7 @@ function hand(){
   ${p.hand.length?'<p>나만 지을 수 있어요. 카드를 골라 보석을 내고 지어요.</p>':'<p>아직 카드가 없어요. 마음에 드는 카드를 눌러 먼저 찜할 수 있어요. 한 차례가 필요해요.</p>'}
   <div class="handgrid">${p.hand.map(id=>`<div class="heldCard">${card(id,p)}<small>${C[id].name} · ${quote(p,id).ok?'건설 가능':quote(p,id).short+'개 부족'}</small></div>`).join('')}</div>
   ${s.config.goal===20?`<h3>비밀 설계도</h3><p>단계를 골라 뒷면 카드 한 장을 찜해요. 내 찜에서 나만 볼 수 있어요. 한 차례를 써요. ${Voyage.bonusMoon(s,p)?'무지개 +1':'이번엔 무지개 없이 받아요.'}</p>
-  <div class="choices">${TIERS.map((name,i)=>btn('blind:'+i,name+' 찜','pick',p.hand.length===2||!s.decks[i].length||s.last>=0?'disabled':'')).join('')}</div>`:''}
+  <div class="choices">${TIERS.map((name,i)=>btn('blind:'+i,name+' 찜','pick',p.hand.length===2||!s.decks[i].length||lastRound()?'disabled':'')).join('')}</div>`:''}
   ${btn('close','게임판으로','secondary full')}`);
 }
 function advice(last){
@@ -637,6 +862,11 @@ function tip(stage){
 }
 function coach(){
  const p=me();
+ if(course){
+   if(course.prefs.hints===0||lastRound()){hint(0);return;}
+   if(guided&&!p.route.length){hint(1);return;}
+   if(p.target<0){hint(0);return;}
+ }
  if(s.last>=0){hint(0);return;}
  if(p.target>=0){hint(3);return;}
  if(!simple()||!guided||p.lost){hint(0);return;}
@@ -708,7 +938,7 @@ function placeBank(){
 }
 docked.addEventListener('change',placeBank);
 function board(reset=false){
- screen='board';document.body.className='atsea';app.className=simple()?'sea starter':'sea expert';
+ screen='board';document.body.className='atsea';app.className=(simple()?'sea starter':'sea expert')+(course?' inClass':'');
  const p=own(),current=me(),ai=current.bot,last=s.log[0];
  const tiers=[2,1,0].map(t=>`<div class="tier tier${t}"><div class="tiername"><span aria-hidden="true">${'◆'.repeat(t+1)}</span>${TIERS[t]}</div>
    ${s.market.slice(t*(simple()?3:4),(t+1)*(simple()?3:4)).map(id=>card(id,p)).join('')}</div>`).join('');
@@ -723,18 +953,20 @@ function board(reset=false){
 
  app.innerHTML=`<div class="shell">
    <header>${iconBtn('exit','홈으로','back')}<span class="brand">${ico('moon',22)}달빛 항로</span>
-   <span class="round">${ico('flag',16)} ${goalTitle()} ${s.config.goal}점 <small>· ${s.config.mode==='ai'?showLevel(s.config.level)+' AI · ':''} ${s.round}라운드</small></span>
+   <span class="round">${ico('flag',16)} ${course?'<span id="classRound">'+school.short(s,course)+'</span>':`${goalTitle()} ${s.config.goal}점 <small>· ${s.config.mode==='ai'?showLevel(s.config.level)+' AI · ':''} ${s.round}라운드</small>`}</span>
    <span class="tools">
-    ${iconBtn('menu','게임 메뉴','tune')}${wide?btn('fold',ico('tune'),'icon','aria-label="보조 메뉴" aria-controls="secondary" aria-expanded="'+!collapsed+'"'):''}
+    ${iconBtn('menu','게임 메뉴','tune')}${wide?btn('fold',ico('eye'),'icon','aria-label="보조 메뉴" aria-controls="secondary" aria-expanded="'+!collapsed+'"'):''}
     <span id="secondary" ${wide&&collapsed?'hidden':''}>${iconBtn('log','게임 기록','log')}${titleSound()}</span>
     ${iconBtn('rules','게임 방법','book')}</span></header>
+   ${course?school.bar(s,course):''}
+   ${course&&undoText&&s.rev<=undoRev?'<p class="scCompare">앞서 한 선택 · '+esc(undoText)+'<br>'+(s.rev===undoRev?'다시 한 선택 · '+esc(last.text):'다른 행동을 해 보고 비교해요.')+'</p>':''}
    <div class="players n${s.seats.length}">${players()}</div>
    ${missionStrip(p)}
    ${s.last>=0?`<div class="finalcall" role="status">${ico('flag',16)} ${esc(s.seats[s.last].name)} 목표 도달! 마지막 라운드 · ${s.seats.length-s.rev%s.seats.length}명 남음</div>`:''}
    <div class="turn" role="status"><strong>${esc(current.name)}${ai?' AI가 고르는 중…':'의 차례'}</strong>
    ${lastId!=null?btn('recent:'+lastId,art(lastId,'token'),'lastCard','aria-label="직전 행동 보기"'):''}<span id="advice">${esc(advice(last))}</span>
    ${last?.reason?btn('explain','AI 설명','why','aria-label="AI 행동 이유 보기"'):''}
-   ${btn('tip',ico('sun',16)+'힌트','tipbtn',ai?'disabled':'aria-pressed="false"')}</div>
+   ${btn('tip',ico('sun',16)+'힌트','tipbtn',course?.prefs.hints===0?'hidden disabled':ai?'disabled':'aria-pressed="false"')}</div>
    ${simple()&&guided&&!ai&&!p.route.length?`<div class="coach"><span>${s.market.some(id=>id>=0&&quote(p,id).ok)?'② 초록 체크가 있는 건물을 지어요.':'① 보석 2개 모으기 → ② 가격이 맞으면 짓기'}</span>${btn('hide','건너뛰기','inline')}</div>`:''}
    <div class="board">
     <section class="market" aria-label="지을 건물">
@@ -761,7 +993,7 @@ function board(reset=false){
      </section>`}
     </aside>
    </div>
-   ${shared||!storage?'<p class="tiny">이 창에서만 진행 중 · 새로고침하면 사라져요.</p>':''}
+   ${course?'<p class="tiny">'+(classWarning||(recover?'이 탭에서 2시간 이내 복구 가능':'새로고침하면 수업이 사라져요.'))+'</p>':shared||!storage?'<p class="tiny">이 창에서만 진행 중 · 새로고침하면 사라져요.</p>':''}
  </div>`;
  placeBank();
  if(last?.text.includes('달성'))app.querySelector('.requests')?.classList.add('celebrate');
@@ -831,13 +1063,13 @@ function openPort(id,keepSwap=false){
  const summary=q.ok?(free?'보석 없이 지어요. 한 차례를 써요.':'낼 보석 '+gems(q.pay)):
    after?(!after.ok?'고른 보석 반영 후 '+after.short+'개 부족':done?'고른 보석을 받으면 가격이 맞아요!':'가격이 맞아요! 선택을 마저 끝내세요.'):
    `${q.pay[5]?'무지개 사용 전':'부족한 보석'} ${gems(q.missing)} · ${q.short}개 더 필요해요`;
- const warning=s.last>=0&&!q.ok?'이번이 마지막 차례라 다음에 지을 수 없어요.':
+ const warning=lastRound()&&!q.ok?'이번이 마지막 차례라 다음에 지을 수 없어요.':
    !simple()&&sum(q.need)>10?'보관함은 10칸이에요. 이 가격에서 건물 할인으로 '+(sum(q.need)-10)+'개 이상 더 줄여야 해요.':
    q.ok&&selection.length?'지금 지으면 고른 보석은 받지 않아요.':
    !q.ok&&selection.length?(Voyage.overflow(s,p,selection)?'자동 반납 기준이에요. 돌려줄 보석에 따라 달라져요.':inHand?'찜한 건물은 다음 차례에도 남아요.':'다른 선장이 먼저 가져갈 수 있어요.'):
    q.ok?'':simple()?'한 번에 보석 2개씩 모아요.':'서로 다른 색 3개 또는 4개 이상 남은 같은 색 2개를 모아요.';
  const keep=!simple()&&!inHand;
- const choices=q.ok?btn('buy',(free?'보석 없이 짓기':'건물 짓기')+(t.delta?' · ★ +'+t.delta:' · 할인 얻기')+(t.total>=s.config.goal?' · 목표 달성':''),'primary'):
+ const choices=q.ok?btn('buy',(free?'보석 없이 짓기':'건물 짓기')+(t.delta?' · ★ +'+t.delta:' · 할인 얻기')+(pointRace()&&t.total>=targetScore()?' · 목표 달성':''),'primary'):
    done?btn('receive',takeLabel(),'primary'):btn('toBank','보석 고르러 가기','primary');
  const reserve=keep?btn('reserve','내 건물로 찜하기','soft',p.hand.length===2?'disabled':''):'';
  popup('port',c.name,`
@@ -846,7 +1078,7 @@ function openPort(id,keepSwap=false){
   <p>${orb(c.bonus,19)} 지으면 ${N[c.bonus]} 보석을 매번 1개씩 아껴요.</p></div></div>
   <div class="forecast"><div><b>${t.delta?'지으면 별 +'+t.delta:'별 대신 할인 받기'}</b><strong>${t.total-t.delta}점 → ${t.total}점</strong></div>
    ${t.bonus?'<span>'+gainLine(id,t.prizes)+'</span>':''}</div>
-  ${q.saved||!simple()?costRows(id,q.need,true):'<p>원래 가격 '+gems(costOf(id))+'</p>'}
+  ${course?school.visual(id,q,s.config.goal):q.saved||!simple()?costRows(id,q.need,true):'<p>원래 가격 '+gems(costOf(id))+'</p>'}
   <div class="bill" role="status">${summary}</div>${payWild}
   ${t.options.length>1?'<p>여러 손님 중 한 명을 고를 수 있어요. 위 점수는 가장 높은 경우예요.</p>':''}
   ${q.ok&&(swap.length||p.stock[5]>q.pay[5]&&sum(q.need)>q.pay[5])?`<div class="savegem"><b>무지개로 대신 내고 아낄 색</b>
@@ -854,22 +1086,23 @@ function openPort(id,keepSwap=false){
    ${swap.length?btn('resetSwap','자동으로','soft'):''}</div></div>`:''}
   ${warning?'<p>'+warning+'</p>':''}
   ${!q.ok||p.target===id?btn('pin',ico('flag',16)+(p.target===id?'표시 끄기':'필요한 보석 표시')+' · 차례 유지','pinbtn inline'):''}
-  ${!simple()&&rivals.length?'<p class="rival">'+ico('eye',18)+' 지금 지을 수 있는 상대 · '+rivals.map(x=>esc(x.name)+' ('+resultOf(x,id).total+'점'+(resultOf(x,id).total>=s.config.goal?' · 목표 도달':'')+')').join(', ')+'</p>':''}
+  ${!simple()&&rivals.length?'<p class="rival">'+ico('eye',18)+' 지금 지을 수 있는 상대 · '+rivals.map(x=>esc(x.name)+' ('+resultOf(x,id).total+'점'+(pointRace()&&resultOf(x,id).total>=targetScore()?' · 목표 도달':'')+')').join(', ')+'</p>':''}
   </div><div class="portActions">
-   ${keep?'<p>'+(p.hand.length===2?'이미 두 장을 찜했어요.':s.last>=0?'마지막 차례에 찜하면 지을 기회가 없어요.':'찜하면 차례가 끝나고 나중에 나만 지을 수 있어요. '+(gift?'무지개 보석 +1':'보석이 없거나 가방이 가득 차서 찜만 가능해요.'))+'</p>':''}
+   ${keep?'<p>'+(p.hand.length===2?'이미 두 장을 찜했어요.':lastRound()?'마지막 차례에 찜하면 지을 기회가 없어요.':'찜하면 차례가 끝나고 나중에 나만 지을 수 있어요. '+(gift?'무지개 보석 +1':'보석이 없거나 가방이 가득 차서 찜만 가능해요.'))+'</p>':''}
    <div>${choices}${reserve}</div>
    ${selection.length?btn('reselect','보석 다시 고르기','quiet'):''}
   </div>`);
 }
 function shield(){
  clearTimeout(timer);close();selection=[];screen='shield';app.className='veil';document.body.className='atsea';
- app.innerHTML=`<section class="cover">${mark}<p>${s.last>=0?'마지막 라운드':s.round+'라운드'} · 목표 ${s.config.goal}점</p><h1>${esc(me().name)}</h1>
- <p>차례예요. 기기를 넘겨주세요.</p>${getsAid(s.turn)?`<p>후순위 응원 보석으로 ${orb(s.aid,22)} ${N[s.aid]} 1개를 받았어요.</p>`:''}${btn('unlock',ico('eye')+'내 차례 시작','primary full')}${btn('exit','홈으로','quiet')}</section>`;
+ app.innerHTML=`<section class="cover">${mark}<p>${course?'<span id="classRound">'+school.short(s,course)+'</span> · '+school.goal(course.prefs):(s.last>=0?'마지막 라운드':s.round+'라운드')+' · 목표 '+s.config.goal+'점'}</p><h1>${esc(me().name)}</h1>
+ <p>차례예요. 기기를 넘겨주세요.</p>${getsAid(s.turn)?`<p>후순위 응원 보석으로 ${orb(Voyage.aidColor(s,s.turn),22)} ${N[Voyage.aidColor(s,s.turn)]} 1개를 받았어요.</p>`:''}${course?school.bar(s,course,true)+(classWarning?'<p role="alert">'+esc(classWarning)+'</p>':''):''}${btn('unlock',ico('eye')+'내 차례 시작','primary full')}${btn('exit','홈으로','quiet')}</section>`;
  scrollTo(0,0);clearNotice();
 }
 function result(){
  audio?.scene(false);
  clearNotice();clearTimeout(timer);close();screen='result';app.className='veil';document.body.className='atsea';
+ if(course){clearInterval(clockTimer);showResult(0);return;}
  const sorted=rank(s),winners=sorted.filter(x=>x.won);
  const hero=s.config.mode==='ai'?0:winners[0].i;
  const nextGoal=simple()?15:s.config.goal===15?20:0;
@@ -887,8 +1120,8 @@ function result(){
 function resume(mask=true,reset=true){
  clearTimeout(timer);selection=[];locked=false;close();
  if(s.phase==='end'){result();return;}
- audio?.scene(true,s.seats.some(p=>totalOf(p).total>=s.config.goal-3));
- if(mask&&s.config.mode==='local'){shield();return;}
+ audio?.scene(true,course?lastRound()||pointRace()&&s.seats.some(p=>totalOf(p).total>=targetScore()-3):s.seats.some(p=>totalOf(p).total>=s.config.goal-3));
+ if(mask&&s.config.mode==='local'&&!demo()){shield();return;}
  board(reset);
  if(me().bot)timer=setTimeout(bot,[650,300,90][speed]);
 }
@@ -991,7 +1224,7 @@ async function replaceRecord(next,message){
  locked=true;
  try{
    if(storage&&!await writeRecord(next))return;
-   if(Archive.shared(next)||shared){localStorage.removeItem(Archive.v3);localStorage.removeItem(Archive.previous);localStorage.removeItem(Archive.v1);}
+   if(Archive.shared(next)||shared){forgetClass(true);localStorage.removeItem(Archive.v3);localStorage.removeItem(Archive.previous);localStorage.removeItem(Archive.v1);}
    if(!storage){s=null;invalid=false;}else load();
    home();announce(message);
  }catch{
@@ -1025,9 +1258,9 @@ async function storeState(candidate,fresh=false,planning=false){
  locked=true;clearTimeout(timer);
  const token=version;
  try{
-   Voyage.validate(candidate);
-   if(storage&&!shared&&!await writeRecord(JSON.stringify(candidate)))return;
-   if(storage&&shared&&localStorage.getItem(KEY)!==raw){updated();return;}
+   Voyage.validate(candidate,!!course);
+   if(!course&&storage&&!shared&&!await writeRecord(JSON.stringify(candidate)))return;
+   if(!course&&storage&&shared&&localStorage.getItem(KEY)!==raw){updated();return;}
  }catch(error){
    if(token!==version)return;
    locked=false;
@@ -1044,6 +1277,7 @@ async function storeState(candidate,fresh=false,planning=false){
  if(fresh)tracked=-1;
  if(changed&&candidate.config.mode==='local')search=null;
  s=candidate;invalid=false;
+ if(course)backupClass();
  if(planning){
    locked=false;close();
    if(document.hidden&&s.config.mode==='local'){shield();return;}
@@ -1063,6 +1297,7 @@ async function storeState(candidate,fresh=false,planning=false){
  playTurn(event,fresh,held);
  if(document.hidden&&s.config.mode==='local'&&s.phase!=='end'){locked=false;shield();return;}
  resume(changed,changed);
+ if(course&&classWarning)announce(classWarning);
  if(!fresh&&screen==='board')motion(before,s);
 }
 function commit(action){
@@ -1080,7 +1315,7 @@ function commit(action){
      return;
    }
    pending=null;
-   const candidate=Voyage.move(s,{rev:s.rev,...action});storeState(candidate);
+   const act={rev:s.rev,...action};storeState(course?Lesson.advance(s,course,act):Voyage.move(s,act));
  }
  catch(e){announce(e.message);}
 }
@@ -1091,7 +1326,7 @@ function bot(){
  try{
    const a=Voyage.decide(v);
    if(performance.now()-t>3000)throw Error();
-   storeState(Voyage.move(s,a));
+   storeState(course?Lesson.advance(s,course,a):Voyage.move(s,a));
  }catch{
    const view=Voyage.view(s);
    commit(Voyage.gather(view,view.market[0]));
@@ -1100,12 +1335,13 @@ function bot(){
 function goBack(toHome=false){
  if(locked)return;
  if(modal){
-   if(modal==='unsaved')return;
+   if(modal==='unsaved'||modal==='paused')return;
    const parent=parents.pop();
    if(parent){parent.render();panel.scrollTop=parent.top;focusAction(parent.button);return;}
    close();return;
  }
  if(!toHome&&screen==='board'&&selection.length){const i=selection[0];selection=[];drawSelection();focusAction('pick:'+i,app);return;}
+ if(course){endPrompt();return;}
  if(screen==='board'||screen==='shield'){
    const note=storage&&!shared?'확정한 행동은 저장했어요. 홈에서 이어할 수 있어요.':'이 창을 닫거나 새로고침하기 전까지 이어할 수 있어요.';
    ask(note+(selection.length?' 아직 확정하지 않은 보석 선택은 취소돼요.':''),'홈으로',home);
@@ -1114,6 +1350,7 @@ function goBack(toHome=false){
 function action(key,el){
  const [a,b,d]=key.split(':'), n=Number(b), k=Number(d);
  if(locked||el?.disabled||!el?.isConnected)return;
+ if(a==='school'||a.startsWith('sc')){scAction(a,b,n,d,k,key);return;}
  if(a==='sound'){soundPanel();return;}
  if(['mute','listen','sample'].includes(a)){mixAction(a);return;}
  if(screen==='board'||['quick','start','resume','again','unlock','lessonPlay','practice'].includes(a))audio?.unlock();
@@ -1121,7 +1358,7 @@ function action(key,el){
  if(a==='menu'){menu();return;}
  if(a==='speed'){
    speed=n;document.documentElement.dataset.speed=b;
-   try{localStorage.setItem('moonroute-speed',b);}catch{/* 이번 창에만 적용 */}
+   if(!course)try{localStorage.setItem('moonroute-speed',b);}catch{/* 이번 창에만 적용 */}
    menu();focusAction(key);return;
  }
  if(a==='guide'){setGuide(!guided);close();board();drawSelection();return;}
@@ -1243,7 +1480,13 @@ function action(key,el){
 }
 document.addEventListener('input',e=>{
  const field=e.target;
+ if(course&&screen==='result'&&field instanceof HTMLTextAreaElement&&field.hasAttribute('data-note')){
+   notes[student].text[Number(field.dataset.note)]=field.value.slice(0,80);return;
+ }
  if(!(field instanceof HTMLInputElement))return;
+ if(course&&screen==='result'&&field.type==='checkbox'){
+   notes[student].tags=Array.from(app.querySelectorAll('.scReflect input:checked'),x=>/** @type {HTMLInputElement} */(x).value);
+ }
  if(modal==='mix'&&audio&&['music','effects'].includes(field.id)){
    const m=audio.state(),n=field.valueAsNumber;
    audio.set(field.id==='music'?n:m.music,field.id==='effects'?n:m.effects,false);
@@ -1273,17 +1516,27 @@ document.addEventListener('click',e=>{
 panel.addEventListener('cancel',e=>{e.preventDefault();goBack();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.open){e.preventDefault();goBack();}});
 function checkTab(){
+ if(course){
+   try{if(Archive.shared(localStorage.getItem(KEY))&&localStorage.getItem(KEY)!==raw){forgetClass();exitClass(false);}}catch{/* 이 탭에서만 사용 */}
+   return;
+ }
  try{if(localStorage.getItem(KEY)!==raw)updated();}catch{/* 처음부터 저장 권한이 없는 브라우저도 한 창에서 진행 가능 */}
 }
-window.addEventListener('storage',e=>{if(e.key===KEY||e.key===null)checkTab()});
+window.addEventListener('storage',e=>{
+ if(e.key===epochKey||e.key===null){
+   forgetClass();
+   if(course)exitClass(false);else if(screen==='home')home();
+ }
+ if(e.key===KEY||e.key===null)checkTab()});
 window.addEventListener('pagehide',()=>{audio?.pause(true);document.documentElement.classList.add('away')});
 window.addEventListener('pageshow',e=>{
- if(e.persisted){load();home();audio?.pause(document.hidden);}
+ if(e.persisted){if(course)exitClass(false);restore8=null;load();discoverClass();home();audio?.pause(document.hidden);}
  document.documentElement.classList.remove('away');
 });
 document.addEventListener('visibilitychange',()=>{
  audio?.pause(document.hidden);
- if(!document.hidden){checkTab();return;}
+ if(!document.hidden){checkTab();classTick();if(course?.paused)audio?.pause(true);return;}
+ if(course?.paused)return;
  if(screen==='board'&&s?.config.mode==='local'&&modal!=='unsaved'&&!locked)shield();
 });
 function guardHistory(){
@@ -1294,5 +1547,5 @@ window.addEventListener('popstate',()=>{
  guardHistory();goBack();
 });
 document.addEventListener('pointerdown',guardHistory,{capture:true});
-load();guardHistory();home();
+load();discoverClass();guardHistory();home();showLink();
 })();

@@ -1345,3 +1345,122 @@ html[data-speed="2"] .port .porttag{opacity:1}
  .expert .shell .market .tier .port:has(.points em) .statuschip{top:43px}
  .expert .shell .market .tier .port:has(.points em) .porttag{display:none}
 }
+
+/* 8.0 · 교실. 게임판과 같은 밤하늘, 금빛 행동, 민트색 선택 표시 */
+.menu .school{background:linear-gradient(115deg,#124452f7,#0d354bfa);color:#f0fffa;border-color:#7cecdf}
+.menu .school small{color:#aff9e8}
+.menu .homehelp .quiet{padding:0 7px;font-size:14px;gap:4px}
+.menu .homehelp .quiet svg{display:none}
+.menu{margin-top:clamp(14px,3vh,34px);gap:10px}
+.scSaved,.scStart>div,.scPicks,.scBar>div{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.scSaved>*,.scStart>div>*,.scPicks>*{flex:1 1 auto}
+#panel[data-mode=classSetup],#panel[data-mode=classQR],#panel[data-mode=spot]{width:min(602px,96vw)}
+.scForm p,.scResult p,.scStudy p,.scBar{line-height:1.55;word-break:keep-all}
+#panel .scForm p{margin:7px 0;font-size:14px;color:#c6dbf0}
+.scForm fieldset,.scReflect{border:0;margin:12px 0;padding:0;min-width:0}
+.scForm legend,.scReflect legend,.scStudy strong{font-weight:750;color:var(--gold);margin-bottom:8px;font-size:16px}
+.scForm summary{cursor:pointer;padding:13px 2px;color:var(--sea);font-weight:650}
+.scForm details{border-block:1px solid var(--line)}
+.scPicks .pick{min-height:46px;padding:8px;gap:5px;flex-wrap:wrap;font-size:15px}
+.scPicks .pick.chosen{color:var(--sea);border-color:var(--sea);background:#0b414e}
+.scForm .scPicks .pick{flex-direction:column}
+.scPicks small{font-size:13px}
+.scStart{padding:10px 1px 4px;background:#09213a;position:sticky;z-index:2;bottom:-20px;text-align:center}
+.scStart strong{display:block;margin:0 0 8px;color:var(--gold);font-size:14px}
+.scQR{width:min(100%,55vh);margin:auto}
+.scQR svg{display:block;width:100%;background:white}
+#classLink{width:100%;font-size:15px;background:#04142c;border:1px solid var(--line);padding:10px;margin-top:12px;border-radius:8px}
+.scStudy{text-align:center;padding-block:14px}
+.scStudy p,.scStudy h3{font-size:18px;line-height:1.7}
+.scStudy .mini{display:block;width:min(240px,74%);height:auto;aspect-ratio:1.28;margin:14px auto}
+.scStudy .pick{min-height:62px;font-size:17px}
+.scBar{margin:4px 0 8px;font-size:14px}
+.scBar>div+div{margin-top:6px;gap:4px}
+.scTool{background:#123654;color:#e5f3ff;border:1px solid #547999;border-radius:12px;gap:3px;padding:5px 11px}
+.scTool:first-child{color:var(--gold)}
+.scTool.maths{color:var(--sea)}
+.scTag{display:inline-block;padding:5px 9px;font-size:14px;line-height:1.4;border-radius:10px;background:#132e4d;border:1px solid #547999}
+.scTag.met{color:#92f5cc;border-color:#4da89f;background:#0b414e}
+.scCompare{padding:9px;background:#0b414e;text-align:center}
+.scGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin-block:12px}
+.scGrid>*{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);padding:9px 4px;border-radius:10px;text-align:center}
+.scGrid b{width:100%;font-size:14px}
+.scGrid .mini{width:85px;height:66px}
+.scBill>div{display:flex;flex-wrap:wrap;gap:6px;margin:7px 0;align-items:center}
+.scBill>div>b{width:50px;text-align:left;font-size:14px}
+[data-cost]{display:flex;flex-direction:column;align-items:center;padding:3px;border:1px solid transparent;border-radius:8px;color:#d4ebff}
+[data-cost] small{font-size:12px;line-height:1.4}
+[data-cost=부족]{border:1px dashed #ffbf99;color:#ffcca4}
+[data-cost=부족] .orb{opacity:.52}
+[data-cost=할인]{position:relative;color:var(--sea)}
+[data-cost=할인]:after{content:"";width:30px;height:3px;position:absolute;top:13px;background:white;transform:rotate(-45deg);box-shadow:0 1px 3px #000}
+.scResult{width:min(660px,100%);padding:28px}
+.scResult h1{font-size:clamp(24px,4vw,34px);overflow-wrap:anywhere}
+.scResult .scPicks{margin:16px auto}
+.scResult .glory{margin:12px auto}
+.scResult .scTag{margin-block:3px}
+.scReport,.scReflect{background:#061a32;border:1px solid var(--line);padding:16px;margin-top:20px;border-radius:15px;text-align:left}
+.cover.scResult p{font-size:15px;color:#cfe2f7;margin:8px 0}
+.scReport p{overflow-wrap:anywhere}
+.scPlot{width:100%;max-height:150px;display:block;border-bottom:1px solid var(--line)}
+.scReflect label{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-right:12px}
+.scReflect input{width:21px;height:21px;accent-color:var(--sea)}
+.scReflect label:has(textarea){display:block;margin:9px 0}
+.scReflect textarea{display:block;font:inherit;resize:vertical;width:100%;padding:9px;background:#122f4e;color:var(--ink);border:1px solid #56779a;border-radius:8px;margin-top:5px}
+.scReflect textarea::placeholder{color:#c6dbf0}
+.wide .scTool,.wide .scTag,.wide .scPicks .pick{font-size:18px}
+.wide .scTool{min-height:50px}
+#panel[data-mode=spot] .scStudy h3{font-size:24px}
+#panel[data-mode=spot] .scBill>div{justify-content:center}
+@media(max-width:680px){
+ .scStart{bottom:-10px}
+ .scPicks .pick,.wide .scPicks .pick{font-size:14px;padding:6px}
+ .scBar,.scBar>div{gap:4px}
+ .scTool,.wide .scTool{padding:4px 7px;min-height:44px;font-size:13px}
+ .scTag,.wide .scTag{padding:4px;font-size:13px}
+ .scResult{padding:18px 12px}
+ .scReport,.scReflect{padding:12px}
+ .scBar .scTool svg{display:none}
+ .scStudy p,.scStudy h3{font-size:16px}
+ .scStudy .mini{max-width:144px}
+ .inClass header .brand{display:none}
+ .scForm .scPicks .pick{padding:6px 4px}
+}
+@media(max-width:380px){
+ .menu .homehelp .quiet{font-size:13px;padding:0 4px}
+ .menu .big{padding-inline:12px;gap:6px;font-size:16px}
+ .menu .big small{font-size:12px}
+ .scForm .scPicks .pick{font-size:13px}
+ .scStart strong{font-size:13px}
+ .scStart>div>*{padding-inline:6px}
+ .scBar .scTool,.wide .scBar .scTool{padding:4px}
+ .inClass header .round,.wide .inClass header .round{font-size:13px;margin:0 auto}
+}
+@media(max-height:540px){.scStart{position:static}}
+
+.scForm input#schoolCode{display:block;width:100%;padding:12px;border:1px solid var(--line);background:#04142c;border-radius:8px;margin-top:8px}
+.scCode{font:700 19px monospace;color:var(--gold);user-select:all}
+.scForm details{scroll-margin-bottom:120px}
+#panel[data-mode=classSetup]{scroll-padding-bottom:110px}
+.tipbtn[hidden]{display:none}
+.inClass .turn:not(:has(.tipbtn:not([hidden]))) #advice{margin-right:auto}
+@media(min-width:901px) and (max-height:930px){
+ .inClass .shell .players{margin-block:4px}
+ .inClass .shell .market .tier .port{min-height:clamp(112px,calc((100dvh - 406px)/3),175px)}
+ .inClass .scBar{margin-block:3px}
+ .inClass .shell .skyhead{padding-block:2px}
+ .inClass .shell .turn{padding-block:0}
+ .inClass .shell .market{gap:6px;align-self:start}
+ .wide .inClass .shell .cargo .minimap{display:none}
+ .wide .inClass .shell .reserved .moonleft{font-size:14px}
+ .wide .inClass .shell .skyhead .challengeLink{min-height:44px}
+ .wide .inClass .shell .skyhead{min-height:44px}
+}
+@media(min-width:901px) and (max-height:760px){
+ .wide .inClass .shell .player{padding-block:5px}
+ .wide .inClass .shell .players{margin-block:2px}
+ .wide .inClass .shell .market .tier .port{min-height:110px}
+ .wide .inClass .shell .scTool{min-height:44px}
+ .wide .inClass .shell .market .tier .island{font-size:16px}
+ .wide .inClass .market .tier .port .statuschip{top:32px}
+}

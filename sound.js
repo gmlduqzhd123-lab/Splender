@@ -241,10 +241,20 @@ function player(notify){
      sync();
    }catch{fail()}
  }
+ let previous=null;
+ function classroom(quiet){
+   if(quiet===null){
+     if(previous){set(previous[0],previous[1],previous[2]);previous=null;}
+   }else{
+     previous??=[music,effects,muted];
+     if(quiet)set(0,Math.min(18,previous[1]),previous[2]);
+     else set(previous[0],previous[1],previous[2]);
+   }
+ }
  function set(m,e,off){
    music=m;effects=e;muted=off;
    if(muted&&engine&&!failed)engine.stop(true);
-   try{localStorage.setItem(key,JSON.stringify({music,effects,muted}));persistent=true;}catch{persistent=false;}
+   if(!previous)try{localStorage.setItem(key,JSON.stringify({music,effects,muted}));persistent=true;}catch{persistent=false;}
    if(!muted&&(active||ctx))unlock();
    sync();
  }
@@ -272,7 +282,7 @@ function player(notify){
      sync();
    }
  }
- return {state,set,unlock,scene,play,pause};
+ return {state,set,classroom,unlock,scene,play,pause};
 }
 window['MoonSound']=player;
 })();
