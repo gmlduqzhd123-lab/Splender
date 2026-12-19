@@ -568,3 +568,165 @@ dialog .ledger{margin:10px 0 18px}
  .stores .label{line-height:1.25}
  aside>.stores{padding-block:4px}
 }
+/* 하늘섬의 초대 */
+.modehelp{font-size:14px;margin:7px 2px;color:var(--sea)}
+.pinbtn{font-size:14px;background:#ffdf9a10;min-height:44px;margin:6px 0 0;border:1px dashed #f2ce8e80;border-radius:12px;color:var(--gold)}
+.pinbtn+.actions{margin-top:10px}
+.rival{color:#ffe2ad}
+.pinned{border:1px solid #dfbe78aa;min-height:44px;gap:5px}
+.pinned svg{flex:none}
+.requests,.request,.questname,.reqline,.finalcall{display:flex;align-items:center}
+.requests{width:100%;justify-content:flex-start;gap:12px;color:#c5def3;border-radius:13px;background:linear-gradient(104deg,#183753ee,#0b2540ed);padding:7px 14px;border:1px solid #75a3c550;margin:9px 0 2px}
+.requests>svg{color:var(--gold);margin-left:auto;flex:none}
+.questname{gap:7px;color:var(--gold);font-size:14px;flex:none}
+.request{flex:1;min-width:0;border-left:1px solid #bdd7ed35;padding:5px 8px 8px 14px;gap:7px;position:relative;color:#f3f9ff;justify-content:flex-start;font-size:15px}
+.request strong{font-weight:700}
+.request svg{color:var(--sea)}
+.request b{color:var(--gold);font-size:14px;white-space:nowrap}
+.request small{margin-left:auto;font-weight:700;color:#cee3f8;font-size:13px;text-align:right}
+.request.done,.request.done small{color:var(--sea)}
+.shortstat{display:none}
+.track{position:absolute;inset:auto 8px 1px 14px;border-radius:6px;height:4px;background:#03192ecc;overflow:hidden}
+.track i{display:block;height:100%;background:var(--sea)}
+.size1 .request{max-width:430px}
+.reqcard{margin-top:10px;padding:12px 14px;background:#04172cb3;border:1px solid var(--line);border-radius:13px}
+.reqcard h3{margin:0;color:var(--gold);font-size:16px}
+.reqline{font-size:14px;gap:6px;margin-top:7px}
+.reqline strong{margin:0 7px 0 auto;color:var(--sea)}
+.why{font-size:14px;color:#b9f3ff;text-decoration:underline;flex-shrink:0;min-width:44px;margin-left:auto}
+.why+.tipbtn{margin-left:0}
+.finalcall{padding:8px 14px;gap:7px;font-size:15px;color:#102542;background:linear-gradient(90deg,#ffdc91,#ffe7ac);border-radius:12px;margin-block:6px;font-weight:750}
+.finalcall svg{flex:none}
+.emptydock{display:grid;place-content:center;border:1px dashed var(--line);border-radius:14px;color:var(--muted)}
+.porttag{position:absolute;top:44px;left:9px;padding:2px 6px;border-radius:20px;font-size:12px;color:#ffedc8;background:#07182ce8}
+.port.marked{border-color:#ffd469;box-shadow:0 0 0 2px #ffd673,0 5px 20px #e3ba7430}
+.marked .porttag{background:#ffdc83;color:#132841}
+.booked,.saved{border-color:#c4a0ff}
+.booked .porttag{background:#d6bdff;color:#241747}
+.saved{background:#342b54}
+.reserved .handbtn,.shortcut{color:#e2d5ff}
+.moonleft{font-size:13px}
+.reqcard p{margin:5px 0}
+.size1 .request:after{content:'조건 보기';font-size:12px;color:#b5e6f2;white-space:nowrap}
+@media(min-width:901px){
+ .wide .request,.wide .request small,.wide .questname,.wide .reqline{font-size:17px}
+ .shell{padding-bottom:18px}
+ .market .port{min-height:clamp(141px,19.5vh,207px)}
+ .board{gap:16px}
+ .turn{padding-bottom:3px}
+ .hint{margin-top:8px}
+ .size1 .request{max-width:none}
+ .size1 .request small{margin-left:10px}
+ .size1 .request:after{margin-left:auto}
+ .size1 .track{max-width:310px}
+}
+@media(min-width:901px) and (max-height:810px){
+ .requests{padding-block:4px;margin-top:6px}
+ .market .port{min-height:clamp(130px,19.5vh,160px)}
+ .market{gap:7px}
+ .hint{display:none}
+ .reserved .holds,.reserved .tiny{display:none}
+ .reserved{max-height:65px}
+ .players .player{padding-block:5px 9px}
+ .stores .bank .bin{min-height:68px}
+ .stores .bin>.orb{width:35px;height:35px}
+ .cargo .pinned{margin-block:-4px}
+}
+@media(max-width:1050px){
+ .request{font-size:14px;gap:5px;padding-left:9px}
+ .request svg{display:none}
+ .requests{gap:7px}
+ .track{left:9px}
+}
+@media(max-width:900px){
+ .requests{padding:6px 10px}
+ .shortstat{display:inline}
+ .longstat{display:none}
+ .request b{font-size:13px}
+ .request small{font-size:12px}
+ .questname{font-size:13px;gap:3px}
+ .questname svg{display:none}
+ .porttag{top:41px}
+}
+@media(max-width:680px){
+ .requests{flex-wrap:nowrap;gap:4px;padding:4px 7px;margin:4px 0 0;min-height:44px;border-radius:11px}
+ .requests>svg{width:13px}
+ .questname{font-size:12px}
+ .request{font-size:12px;padding:2px 3px 8px 6px;gap:4px}
+ .request b{font-size:12px}
+ .request strong{white-space:nowrap}
+ .requests:not(.size1) .request small,.requests:not(.size1) .questname{display:none}
+ .requests:not(.size1) .request:first-of-type{border-left:0}
+ .requests:not(.size1):before{content:'의뢰';color:var(--gold);font-size:12px;flex:none}
+ .requests.size4 .request strong{font-size:11px;overflow:hidden;text-overflow:ellipsis}
+ .requests.size4 .request b{font-size:11px}
+ .requests.size4:before{display:none}
+ .request.done b{color:var(--sea)}
+ .track{inset:auto 3px 1px 6px}
+ .size1 .request:after{margin-left:6px}
+ .why{margin-left:0;font-size:12px;min-width:38px}
+ .turn{gap:5px}
+ .turn .tipbtn{gap:2px;padding:0 2px}
+ .turn strong{max-width:32%}
+ .finalcall{font-size:13px;margin:4px 0 0;padding:5px 8px}
+ .porttag{font-size:10px;left:4px;top:30px;padding:0 3px;line-height:15px}
+ .porttag svg{width:12px;height:12px}
+ .port.marked{box-shadow:0 0 0 1px #ffd673}
+ .pinned{font-size:12px;min-height:44px}
+ .modehelp{font-size:13px}
+ .cargo .badgegoal:not(.pinned){font-size:12px}
+ .cargo .label .shortcut{font-size:12px}
+}
+@media(max-width:680px) and (max-height:900px){
+ .market .port{min-height:clamp(92px,24vw,122px)}
+ .market .skyhead{display:none}
+ .market{grid-template-rows:repeat(3,1fr)}
+ .cargo .badgegoal:not(.pinned){display:none}
+ .cargo{min-height:0}
+ .board,.market,aside{gap:5px}
+}
+@media(max-width:680px) and (max-height:680px){
+ .market .tier .port{min-height:84px}
+ .cargo .badgegoal:not(.pinned){display:block}
+ .cargo .pinned{font-size:11px}
+ .modehelp{font-size:12px}
+ .porttag{top:27px}
+}
+@media(max-width:390px){
+ .requests.size4 .request{flex-direction:column;gap:0;align-items:center;padding:0 2px 6px}
+ .requests.size4 .request strong{max-width:100%}
+ .requests.size4 .request b{font-size:11px}
+ .size4 .request .track{left:3px}
+ .turn .tipbtn svg{display:none}
+ .turn .tipbtn{min-width:39px}
+ .requests.size3 .request strong{font-size:11px}
+ .requests.size3 .request{gap:2px;justify-content:center}
+ .requests.size3 .request b{font-size:11px}
+}
+.reqbits,.reqbit{display:inline-flex;align-items:center;gap:6px}
+.reqbit{font-size:13px;gap:2px;color:#c9deef;font-weight:650}
+.reqbits{margin-left:6px}
+.size1 .track{max-width:390px}
+.request .orb svg{display:block;color:#05253f}
+@media(max-width:1470px){
+ .size4 .reqbits{display:none}
+}
+@media(max-width:1260px){
+ .size3 .reqbits{display:none}
+}
+@media(max-width:680px){
+ .size1 .reqbits{gap:5px;margin:0 auto}
+ .size1 .reqbit{font-size:12px}
+ .size1 .request:after{display:none}
+ .size1 .request{gap:5px}
+ .requests .request.done b:after{content:" ✓"}
+ .cargo .pinned{font-size:13px;line-height:1.4}
+}
+@media(max-width:360px){
+ .size1 .reqbits{gap:3px}
+ .size1 .reqbit{gap:0}
+ .size1 .reqbit .orb{width:14px;height:14px}
+ .size1 .request{gap:3px}
+ .requests.size3 .request{flex-direction:column;align-items:center;gap:0;padding:0 2px 6px}
+ .requests.size3 .request .track{left:3px}
+}
