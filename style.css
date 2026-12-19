@@ -332,7 +332,7 @@ dialog{scroll-padding:12px}
  .ys-credit{right:12px;bottom:6px;font-size:11px}
 }
 
-/* 2.0 · 자원 두 개 선택과 항구 세 단계 */
+/* 게임판과 건물 세 단계 */
 .homehelp,.example,.lessonbank,.tier,.points,.reward,.fare,.fare b,.bank,.bankactions,.bin,.resname{display:flex;align-items:center}
 .homehelp{justify-content:center;background:#04142ca6;border-radius:24px;flex-wrap:wrap}
 .homehelp .quiet:first-child{color:var(--gold)}
@@ -568,7 +568,7 @@ dialog .ledger{margin:10px 0 18px}
  .stores .label{line-height:1.25}
  aside>.stores{padding-block:4px}
 }
-/* 하늘섬의 초대 */
+/* 공동 목표와 카드 표시 */
 .modehelp{font-size:14px;margin:7px 2px;color:var(--sea)}
 .pinbtn{font-size:14px;background:#ffdf9a10;min-height:44px;margin:6px 0 0;border:1px dashed #f2ce8e80;border-radius:12px;color:var(--gold)}
 .pinbtn+.actions{margin-top:10px}
@@ -657,7 +657,7 @@ dialog .ledger{margin:10px 0 18px}
  .request strong{white-space:nowrap}
  .requests:not(.size1) .request small,.requests:not(.size1) .questname{display:none}
  .requests:not(.size1) .request:first-of-type{border-left:0}
- .requests:not(.size1):before{content:'의뢰';color:var(--gold);font-size:12px;flex:none}
+ .requests:not(.size1):before{content:'목표';color:var(--gold);font-size:12px;flex:none}
  .requests.size4 .request strong{font-size:11px;overflow:hidden;text-overflow:ellipsis}
  .requests.size4 .request b{font-size:11px}
  .requests.size4:before{display:none}
@@ -729,4 +729,219 @@ dialog .ledger{margin:10px 0 18px}
  .size1 .request{gap:3px}
  .requests.size3 .request{flex-direction:column;align-items:center;gap:0;padding:0 2px 6px}
  .requests.size3 .request .track{left:3px}
+}
+
+/* 하늘 왕국의 보석 */
+.orb{border-radius:40% 40% 46% 46%;background:linear-gradient(145deg,#fff6 0 17%,transparent 18% 70%,#001b3b1c 71%),linear-gradient(152deg,var(--hi),var(--lo));box-shadow:inset 0 0 0 1px #ffffff8c,inset 0 -2px 0 #15325520,0 2px 4px #0004}
+.tools [data-a=menu]{display:none}
+.coach{display:flex;align-items:center;gap:8px;background:#123753;color:#e1f3ff;border:1px solid #91d6ff33;border-radius:12px;padding:7px 13px;margin:0 0 9px;font-size:15px}
+.coach button{flex:none;margin-left:auto;color:var(--gold)}
+.ledger{grid-template-columns:max-content repeat(var(--colors),minmax(0,1fr));row-gap:10px}
+.ledger .resname{flex-direction:row;gap:5px;color:var(--ink)}
+.district{display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:720;color:var(--sea);font-size:13px;min-width:0;line-height:1.5}
+.district i,.district .house{width:34px;height:26px;border-radius:5px;border:1px solid #90b8d65c;box-shadow:0 1px 3px #01132699}
+.district i{border-style:dashed;background:#00182e33;box-shadow:none}
+.district .house+.house{margin-top:-17px}
+.district .house:last-child{border-color:#a6ffe9}
+.cargo .label .inline{white-space:nowrap}
+.ledger b{color:#d6eaff}
+.player b{flex-shrink:0}
+.stores #picktext{line-height:1.4}
+.turn .tipbtn{min-width:44px}
+.safekeep{border-top:1px solid #a1c9ff44;margin-top:15px;padding-top:8px}
+.safekeep p{font-size:14px;margin:6px 0}
+.safekeep button{color:#f5e2ff;background:#352e51}
+.reward{font-size:13px}
+.statuschip,.pricechange{position:absolute;top:45px;right:8px;display:flex;align-items:center;gap:3px;font-weight:750;background:#021630ed;color:#fff3d9;border-radius:16px;padding:4px 7px;font-size:13px}
+.pricechange{color:#06352d;background:#b7ffe6}
+.free .fare{background:linear-gradient(115deg,#553818,#403220);color:#ffe39b}
+.port.free{border-color:#ffdc87;box-shadow:0 0 0 1px #ffc563,0 2px 14px #ffbd4561}
+.free .fare b{color:#ffedb2}
+@keyframes gleam{0%,45%{box-shadow:0 0 0 2px var(--shine,#8effd9),0 0 14px #70ffd977}}
+.cheaper{animation:gleam 1.6s ease-out}
+.why,.tipbtn{min-height:44px}
+#panel .forecast span{line-height:1.65}
+#panel .example p .orb+.orb,.bill .orb+.orb{margin-left:2px}
+@media(min-width:901px){
+ .starter .cargo{order:-1}
+ .starter aside>.box{justify-content:center;gap:16px}
+ .starter .ledger{row-gap:16px}
+ .starter .district .house,.starter .district i{width:42px;height:32px}
+ .starter .district .house+.house{margin-top:-22px}
+ .starter .district{font-size:15px}
+ .wide .coach{font-size:18px}
+}
+@media(max-width:1120px){
+ .ledger{row-gap:5px}
+ .district i,.district .house{width:30px;height:23px}
+ .district .house+.house{margin-top:-16px}
+ .ledger .resname{gap:3px}
+ .ledger .resname .orb{width:19px;height:19px}
+ .district{font-size:12px}
+ .label h2{font-size:16px}
+}
+@media(min-width:681px) and (max-width:900px){
+ .market .tier .port{min-height:clamp(128px,17vh,175px)}
+ .board aside{grid-template-columns:1.06fr 1fr}
+ .board aside>.box{padding:10px}
+ .starter .stores{grid-row:span 2}
+}
+@media(max-width:680px){
+ .tools [data-a=menu]{display:inline-flex}
+ .tools #secondary:not([hidden]),.tools [data-a=fold]{display:none}
+ .shell{padding-bottom:max(8px,env(safe-area-inset-bottom))}
+ .round{margin-inline:auto}
+ header{min-height:44px}
+ .coach{padding:7px 8px;font-size:12px;line-height:1.4;margin:0 0 5px;gap:5px}
+ .coach button{font-size:12px;margin-block:-7px}
+ .turn strong{max-width:25%}
+ .turn #advice{font-size:13px;line-height:1.38}
+ .turn .tipbtn{margin-left:auto}
+ .tipbtn,.why{font-size:13px}
+ .market .skyhead,.market .skyhead span{display:flex}
+ .market .skyhead{padding:1px 2px 3px;justify-content:center}
+ .market .skyhead h2{display:none}
+ .market .skyhead span{font-size:12px}
+ .market{grid-template-rows:auto repeat(3,1fr)}
+ .market .tier .port{min-height:clamp(96px,25vw,135px);--bar:25px}
+ .port .island{line-height:1.28;font-size:12px;text-shadow:0 1px 3px black,0 1px 6px black}
+ .port .reward,.port .points{font-size:12px;top:3px;min-height:21px;padding:2px 4px}
+ .port .reward{right:3px}
+ .port .points{left:3px}
+ .port .reward .orb{width:16px;height:16px}
+ .pricechange,.statuschip{top:28px;right:3px;gap:2px;padding:2px 4px;font-size:11px}
+ .statuschip .orb,.pricechange .orb{width:14px;height:14px}
+ .port .porttag{left:3px;top:28px}
+ .marked .porttag,.booked .porttag{font-size:0;padding:0}
+ .marked .porttag:after,.booked .porttag:after{content:'★';font-size:11px;padding:3px}
+ .port.afford .fare b{position:static;background:none;color:#a6ffe1;padding:0;flex-shrink:0;margin-left:1px}
+ .port.afford .fare b span{display:none}
+ .port.afford .fare b svg{width:14px}
+ .port .fare{gap:3px;padding:0 1px}
+ .port .fare .orb{width:16px;height:16px}
+ .port.afford .fare:has(.amt:nth-of-type(4)) b{position:absolute;top:29px;right:4px;background:#094037;padding:1px}
+ .port.afford.cheaper .fare:has(.amt:nth-of-type(4)) b{display:none}
+ .port.free .fare b{color:#ffe09f}
+ .board aside{display:contents}
+ .board .cargo{order:1;justify-content:flex-start;gap:4px;padding:6px 9px}
+ .sea>.stores{display:flex;flex-direction:column;order:2;background:linear-gradient(#143858,#09213e);z-index:4;box-shadow:0 -4px 14px #04142861;padding:7px 8px max(7px,env(safe-area-inset-bottom));gap:6px;border-color:#527292}
+
+ .board .cargo .label{gap:5px}
+ .cargo h2,.stores h2,.wide .cargo h2,.wide .stores h2{font-size:14px}
+ .cargo .label button,.wide .cargo .label button{font-size:12px;min-height:44px;margin-block:-7px}
+ .ledger,.wide .ledger{row-gap:4px}
+ .ledger .resname{gap:4px}
+ .ledger b,.wide .ledger b{font-size:12px}
+ .ledger .resname strong,.wide .ledger .resname strong{font-size:16px}
+ .district i{display:none}
+ .district,.wide .district{gap:2px;flex-direction:row;font-size:12px}
+ .district .house:not(:last-child){display:none}
+ .district .house:last-child,.district .house+.house:last-child{margin:0;width:21px;height:18px}
+ .stores .bin{font-size:13px}
+ .stores .tiny,.board .reserved{display:none}
+ .cargo .shortcut{display:inline-flex}
+ .bin .orb{width:23px;height:23px}
+ .sea .stores .label{min-height:18px}
+ .sea .stores .label span{font-size:12px;word-break:keep-all}
+
+ .cargo .pinned{min-height:38px;padding:3px}
+ .wide .market .tier .port{min-height:116px}
+}
+@media(max-width:374px){
+ .market .tier{grid-template-columns:17px repeat(3,minmax(0,1fr));gap:4px}
+ .tiername{font-size:12px;padding:0 2px}
+ .market .port .fare{gap:2px;font-size:12px}
+ .port .fare .orb,.port .fare .amt .orb{width:14px;height:14px}
+ .port .fare .amt{gap:1px}
+ .port .island{font-size:11px}
+ .stores .label{gap:3px}
+ .sea>.stores{padding-inline:5px}
+ .stores .bin{gap:3px;font-size:12px}
+ .district .house:last-child,.district .house+.house:last-child{width:16px;height:15px}
+ .coach{font-size:12px}
+}
+@media(max-width:680px) and (max-height:710px){
+ .shell .players .player{min-height:44px;padding-block:3px 6px}
+ .player .pname small{display:none}
+ .shell .market .tier .port{min-height:83px;--bar:22px}
+ .port .statuschip,.port .pricechange,.port .porttag{top:25px}
+ .sea>.stores{gap:4px;padding-block:5px max(5px,env(safe-area-inset-bottom))}
+ .stores .bin{min-height:44px}
+ .coach{padding-block:5px}
+ .turn .tipbtn,.turn .why{min-height:42px}
+ .market .tier,.shell .market,.board{gap:4px}
+}
+@media(max-height:500px){
+ .board .stores{order:2;display:flex;flex-direction:column}
+}
+
+@media(max-width:800px){
+ .requests .request .reqbits{display:none}
+ .request .track{right:3px}
+ .requests .request.done b:after{content:""}
+ .requests.size3 .request,.requests.size2 .request{justify-content:center}
+ .requests.size3 .request strong{white-space:normal}
+}
+@media(max-width:680px) and (min-height:501px){
+ .sea{display:grid;height:100vh;height:100dvh;grid-template-rows:minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr)}
+ .sea>.shell{overflow:auto;margin:0;scrollbar-width:thin;overscroll-behavior:contain;padding-bottom:4px}
+ .sea>.stores{margin-inline:7px;margin-bottom:3px;align-self:end}
+ .sea .stores .tiny{display:none}
+ .district:last-child{white-space:nowrap}
+}
+@media(max-width:680px) and (min-height:501px) and (max-height:639px){
+ .sea .market .tier .port{min-height:74px;--bar:21px}
+ .shell .board .cargo{padding:3px 6px;gap:0}
+ .starter .cargo .label{display:none}
+ .sea .ledger{row-gap:0}
+ .sea .coach{padding:0 3px;margin:0 0 2px;border:0;font-size:11px}
+ .sea .coach .inline{min-height:40px}
+ .sea>.shell{padding-block:0 2px}
+ .sea .market .skyhead{padding:0}
+ .sea .market .skyhead span{font-size:11px}
+ .sea .market .tier .island{padding:0 1px}
+ .sea .pricechange,.sea .statuschip{font-size:10px;padding:0 4px;top:24px}
+ .sea .port .porttag{top:24px;line-height:14px}
+ .sea .market .port .points,.sea .market .port .reward{min-height:19px;font-size:11px;padding:1px 3px;top:2px}
+ .sea .market .port .reward .orb{width:15px;height:15px}
+}
+@media(max-width:680px) and (max-height:600px){
+ .sea .board .market .tier .port{min-height:72px;--bar:20px}
+ .sea .board .market{gap:2px}
+ .sea .board .market .pricechange,.sea .board .market .statuschip,.sea .board .market .porttag{top:22px}
+ .sea .board .market .island{line-height:14px;font-size:11px}
+ .sea .board .market .skyhead span{line-height:14px}
+ .sea .market .tier .port .fare .orb{width:14px;height:14px}
+}
+
+@media(max-width:680px) and (min-height:740px) {
+ .sea .market .tier .port{min-height:clamp(98px,13.15dvh,141px)}
+ .sea .cargo{padding-block:9px}
+ .shell .market .tier .island{font-size:13px}
+}
+@media(max-width:680px) and (max-height:600px){
+ .starter .shell .cargo:not(:has(.house)) .ledger{row-gap:0}
+ .starter .shell .cargo:not(:has(.house)) .ledger>:nth-child(n+6){display:none}
+ .sea .coach{margin-bottom:0}
+ .sea .turn #advice{font-size:12px}
+ .sea .shell .market .tier{gap:3px}
+ .sea .turn strong{max-width:20%;font-size:12px;line-height:1.18;word-break:break-all}
+}
+@media(max-width:680px){
+ .sea .stores #picktext{min-width:0}
+ .sea .market .pricechange{background:#fff2ba;color:#362306}
+}
+.cheaper:not(.afford){--shine:#ffe69b}
+
+.scores.basic>*{grid-template-columns:1.5fr 1fr 1fr}
+@media(max-width:680px){
+ .turn .why{min-width:45px}
+ .ledger .resname{white-space:nowrap}
+ .board .player .pname{word-break:break-all}
+ .sea .stores .bin{min-height:44px}
+ .sea .stores .bankactions button{min-height:44px}
+ .cargo .label .shortcut{padding-inline:3px}
+}
+@media(max-width:680px) and (max-height:600px){
+ .starter .shell .cargo:not(:has(.house)){padding-block:1px}
 }
