@@ -206,6 +206,31 @@ const school=SchoolUI({btn,ico,orb,art,esc,gems,glory,skyline});
 const classKey='moonroute-school-8',prefsKey=classKey+'-prefs',epochKey=classKey+'-reset';
 let course=null,plain=null,form,seed8,recover=false,step8=0,clockTimer,student=0,notes=[],restore8=null,epoch='',undoText='',undoRev=-1,classWarning='';
 const demo=()=>course?.prefs.mode===4;
+let room=null,compact=false,joinVersion=9;
+const sharedTable=()=>course?.prefs.mode===3&&room.open&&!me().hand.length;
+const emptyNote=()=>({tags:[],text:['','']});
+function classSupport(){
+ popup('support','수업 도움',`<p>선생님께 이 화면을 보여 주세요. 도움을 요청해도 다른 기기로 알림이 가지 않아요.</p>
+ ${btn('close',screen==='result'?'결과로 돌아가기':'계속하기','primary full')}
+ <details><summary>선생님 전용 · 이 기기의 수업 관리</summary>
+ <p>실수로 기록을 지우지 않도록 아래에 ‘선생님’을 입력해 주세요.</p>
+ <label>확인 문구<input id="adult" maxlength="3" autocomplete="off"></label><p role="alert" id="adultError"></p>
+ ${btn('scTeacher','관리 열기','secondary full')}</details>`);
+}
+function retryClass(){
+ const version=course.version,joined=room.joined,prefs=course.prefs,id=course.id;
+ if(course.paused)remember(pauseClass);
+ ask('이번 결과를 지우고 같은 판을 열어요. 자리를 바꾸거나 다른 전략을 정해 보세요. 모둠 그림은 저장했나요?','다시 시작',()=>enterClass(Lesson.start(prefs,id,Date.now(),version),joined));
+}
+function resultSeat(n,key){
+ const show=()=>{
+   if(student!==n)notes[student]=emptyNote();
+   close();showResult(n);focusAction(key,app);
+ };
+ if(student!==n&&(notes[student].tags.length||notes[student].text.some(Boolean))){
+   ask('이 선장의 개인 입력을 지우고 바꿀까요? 함께 쓴 모둠 한 줄은 남아요.','지우고 전환',show);
+ }else show();
+}
 const lastRound=()=>course?Lesson.last(s,course):s.last>=0;
 const pointRace=()=>!course||course.prefs.end==='points'&&course.prefs.mode!==3;
 const targetScore=()=>course?.prefs.end==='points'?course.prefs.limit:s.config.goal;
@@ -243,9 +268,10 @@ function classroom(){
  setupClass();
 }
 function showLink(hash=location.hash){
- if(!hash.startsWith('#school8='))return;
+ if(!/^#school[89]=/.test(hash))return;
  try{
    const pair=Lesson.decode(hash);
+   joinVersion=Number(hash[7]);
    form=pair.prefs;seed8=pair.id;recover=false;
    popup('join','선생님의 수업',`<h3>${school.name(form)}</h3><p>${form.same?'친구들과 같은 판':'새로운 판'}에서 시작해요. 이 기기에서만 진행해요. 새로고침하면 수업이 사라져요.</p>${btn('scGo',ico('play')+'수업 참여하기','primary full')}`);
  }catch{popup('join','수업 링크를 확인해 주세요','<p>주소가 잘렸거나 지원하지 않는 설정이에요. 선생님의 QR 코드를 다시 찍어 주세요.</p>'+btn('close','홈으로','primary full'));}
@@ -258,7 +284,7 @@ function shareClass(){
  popup('classQR','수업 QR',`<p>${school.name(form)} · ${form.same?'같은 시작판':'무작위 시작판'}</p>
    <div class="scQR" role="img" aria-label="수업 설정 QR 코드">${qr.createSvgTag({cellSize:6,margin:24,scalable:true})}</div>
    <input id="classLink" aria-label="수업 주소" readonly value="${esc(url)}">${btn('scCopy','주소 복사','primary full')}
-   <p id="copyStatus" role="status">설정만 공유해요. 타이머와 결과는 기기별로 달라요. ${location.protocol==='file:'?'QR은 공개 사이트 8.0부터 연결돼요. 파일로 진행하면 아래 코드를 함께 사용하세요.':''}</p><p>오프라인 수업 코드 · <strong class="scCode">${hash.slice(9)}</strong></p>${btn('close','설정으로 돌아가기','quiet full')}`);
+   <p id="copyStatus" role="status">설정만 공유해요. 타이머와 결과는 기기별로 달라요. 9.0에서 열어 주세요. ${location.protocol==='file:'?'파일로 진행하면 아래 코드를 함께 사용하세요.':''}</p><p>오프라인 수업 코드 · <strong class="scCode">9-${hash.slice(9)}</strong></p>${btn('close','설정으로 돌아가기','quiet full')}`);
 }
 function classTick(){
  if(!course||course.paused||s.phase==='end')return;
@@ -268,13 +294,14 @@ function classTick(){
    course.stop=s.round;backupClass();announce('시간이 다 됐어요. 지금 라운드까지 마쳐요.');
  }
 }
-function enterClass(pair){
+function enterClass(pair,joined=false){
  clearInterval(clockTimer);clearTimeout(timer);
  if(!course)plain={s,wide,collapsed,guided,speed,invalid,storage,raw,fullscreen:!!document.fullscreenElement};
  resetPrivate();close();undoText='';classWarning='';student=0;
  course=pair.lesson;s=pair.s;
  guided=course.prefs.hints===2;
- notes=s.seats.map(()=>({tags:[],text:['','']}));
+ room={joined,public:shared||joined,line:'',wants:s.seats.map(()=>-1),open:false};
+ notes=s.seats.map(emptyNote);
  wide=demo()||plain.wide;collapsed=wide;document.documentElement.classList.toggle('wide',wide);
  audio?.pause(document.hidden);audio?.classroom(course.prefs.quiet);audio?.unlock();
  if(recover)try{epoch=localStorage.getItem(epochKey)||'';}catch{recover=false;classWarning='복구 기능이 차단되어 이 탭에서만 진행해요.';}
@@ -287,8 +314,8 @@ function runClass(){
  const invited=modal==='join';
  const start=()=>{
    forgetClass();
-   if(!shared&&!invited&&!location.hash.startsWith('#school8='))try{localStorage.setItem(prefsKey,JSON.stringify(form));}catch{/* 이번에만 적용 */}
-   enterClass(Lesson.start(form,form.same?seed8:Lesson.seed()));
+   if(!shared&&!invited&&!/^#school[89]=/.test(location.hash))try{localStorage.setItem(prefsKey,JSON.stringify(form));}catch{/* 이번에만 적용 */}
+   enterClass(Lesson.start(form,form.same?seed8:Lesson.seed(),Date.now(),invited?joinVersion:9),invited);
  };
  if(restore8)ask('이 탭에 남은 이전 수업을 지우고 새 수업을 시작할까요?','새 수업 시작',start);
  else start();
@@ -296,13 +323,13 @@ function runClass(){
 function exitClass(clear=true){
  clearInterval(clockTimer);clearTimeout(timer);
  if(clear)forgetClass();
- notes=[];course=null;audio?.scene(false);audio?.classroom(null);audio?.pause(document.hidden);
+ notes=[];room=null;course=null;audio?.scene(false);audio?.classroom(null);audio?.pause(document.hidden);
  const fullscreen=plain.fullscreen;
  ({s,wide,collapsed,guided,speed,invalid,storage,raw}=plain);plain=null;
  document.documentElement.classList.toggle('wide',wide);document.documentElement.dataset.speed=String(speed);
  if(!fullscreen&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});
  try{if(storage&&localStorage.getItem(KEY)!==raw)load();}catch{/* 일반 경기는 메모리에 유지 */}
- if(location.hash.startsWith('#school8='))try{history.replaceState(history.state,'',location.pathname+location.search);}catch{/* 주소 변경 차단 */}
+ if(/^#school[89]=/.test(location.hash))try{history.replaceState(history.state,'',location.pathname+location.search);}catch{/* 주소 변경 차단 */}
  classWarning='';recover=false;home();
 }
 function endPrompt(){
@@ -327,7 +354,7 @@ function proceed(){
 }
 function showResult(i){
  student=i;
- app.innerHTML=school.dashboard(s,course,i,notes[i]);
+ app.innerHTML=school.dashboard(s,course,i,notes[i],room);
  scrollTo(0,0);
 }
 function study(pick=-1){popup('study','게임 배우기',school.lesson(step8,pick));}
@@ -359,7 +386,8 @@ function scAction(a,b,n,d,k,key){
  case 'scCode':{
    const code=/** @type {HTMLInputElement} */($('schoolCode')).value.trim().toLowerCase();
    try{
-     Lesson.decode('#school8='+code);showLink('#school8='+code);
+     const hash=code.startsWith('9-')?'#school9='+code.slice(2):'#school8='+code;
+     Lesson.decode(hash);showLink(hash);
    }catch{$('codeError').textContent='코드를 확인해 주세요. 영문과 숫자, 가운데 선까지 입력해요.';}
    break;
  }
@@ -379,7 +407,27 @@ function scAction(a,b,n,d,k,key){
  case 'scAnswer':study(n);break;
  case 'scNext':if(++step8>6)close();else study();break;
  case 'scPrev':step8--;study();break;
- case 'scWait':popup('waiting','다음 한 수 생각하기',school.wait(s,course));break;
+ case 'scSupport':classSupport();break;
+ case 'scTeacher':{
+   if(/** @type {HTMLInputElement} */($('adult')).value!=='선생님'){$('adultError').textContent='선생님 세 글자를 입력해 주세요.';break;}
+   if(screen==='result')popup('afterClass','수업 마치기',btn('scAgain','같은 판 · 다른 전략으로 재도전','secondary full')+btn('scLeave','수업 기록 지우고 홈으로','soft full'));
+   else pauseClass();
+   break;
+ }
+ case 'scOpen':
+   if(course.prefs.mode!==3)break;
+   if(room.open){room.open=false;shield();}
+   else ask('같이 보는 동안 교대 버튼을 생략해요. 찜한 카드가 있는 차례는 계속 가려요.','함께 보기',()=>{
+     room.open=true;close();if(sharedTable())resume(false);else shield();
+   });
+   break;
+ case 'scWait':popup('waiting','다음 한 수 생각하기',school.wait(s,course,course.prefs.mode===3&&active()?room.wants:null));break;
+ case 'scWant':{
+   if(!active()||course.prefs.mode!==3||n< -1||n>=s.supply.length)break;
+   room.wants[s.turn]=n;
+   close();board();drawSelection();focusAction('scWait',app);
+   announce(n<0?'요청을 취소했어요.':N[n]+' 보석을 남겨 달라고 표시했어요.');break;
+ }
  case 'scPause':pauseClass();break;
  case 'scFull':
    wide=!document.fullscreenElement;collapsed=wide;document.documentElement.classList.toggle('wide',wide);
@@ -390,15 +438,15 @@ function scAction(a,b,n,d,k,key){
  case 'scFinish':
    remember(pauseClass);ask('모두 같은 횟수로 행동한 뒤 결과를 볼까요?','이번 라운드로 마치기',()=>{course.stop=s.round;proceed();});break;
  case 'scReplay':
- case 'scAgain':
-   if(course.paused)remember(pauseClass);
-   ask('기록과 돌아보기 글을 지우고 같은 시작판에서 다시 할까요?','다시 시작',()=>enterClass(Lesson.start(course.prefs,course.id)));break;
+ case 'scAgain':retryClass();break;
  case 'scLeave':endPrompt();break;
- case 'scResult':showResult(n);focusAction(key,app);break;
+ case 'scResult':resultSeat(n,key);break;
+ case 'scTeamPng':
  case 'scPng':
-   try{school.png(s,course,student,notes[student]);announce('그림 저장을 요청했어요. 다운로드를 확인해 주세요.');}catch{announce('그림을 만들지 못했어요. 화면을 캡처해 주세요.');}break;
- case 'scMath':popup('math','수학 미션',school.math(s,course).content);break;
+   try{school.png(s,course,student,notes[student],a==='scTeamPng'?room.line:null);announce('그림 저장을 요청했어요. 다운로드를 확인해 주세요.');}catch{announce('그림을 만들지 못했어요. 화면을 캡처해 주세요.');}break;
+ case 'scMath':if(Lesson.missionReady(s,course))popup('math','수학 미션',school.math(s,course).content);break;
  case 'scNum':{
+   if(!Lesson.missionReady(s,course))break;
    const {content,correct}=school.math(s,course,n);
    popup('math','수학 미션',content);
    if(correct){course.questions.push(s.rev);backupClass();board();drawSelection();}
@@ -428,7 +476,7 @@ function home(){
   const resume=s&&s.phase!=='end';
   app.innerHTML=`<div class="soundtop">${btn('tools',ico('tune',17)+(shared?'공용 기기':'수업·저장'),'toolmenu')}<button class="toolmenu" data-ys-install>📲 <span class="ys-w">앱 </span>설치</button><button class="toolmenu" data-qr aria-label="QR 코드로 접속">📱 QR</button>${titleSound()}</div>
   <section class="welcome">${mark}
-  <h1>달빛 항로</h1><div class="eng">하늘 왕국의 보석 · 8.0</div>
+  <h1>달빛 항로</h1><div class="eng">하늘 왕국의 보석 · 9.0</div>
   <p>보석을 모아 건물을 지어요.<br>할인을 쌓고 별을 모아 내 왕국을 완성해요!</p>
   <div class="menu">
     ${restore8?'<div class="scSaved">'+btn('scResume','수업 이어하기','secondary')+btn('scForget','기록 지우기','quiet')+'</div>':''}
@@ -469,8 +517,8 @@ function startConfig(){
     cfg.mode==='ai'&&i?Voyage.styles[((cfg.goal===8?0:cfg.style)+i-1)%5]:cfg.names[i]?.trim().slice(0,9)||(cfg.mode==='ai'?'나':(i+1)+'번 선장'));
   begin({mode:cfg.mode,level:cfg.level,style:cfg.style,goal:cfg.goal,limit:cfg.goal!==8,first:cfg.first,names:names.map((n,i)=>names.filter(x=>x===n).length>1?n+' · '+(i+1):n)});
 }
-function begin(config){
-  const go=()=>{recentBuild.clear();lastChange=null;focusGoal=-1;guided=wantsGuide();search=null;storeState(Voyage.create(config),true)};
+function begin(config,opening=Lesson.seed()){
+  const go=()=>{recentBuild.clear();lastChange=null;focusGoal=-1;guided=wantsGuide();search=null;storeState({...Voyage.create(config,opening),opening},true)};
   if(invalid||s?.phase&&s.phase!=='end')ask('새 게임을 시작하면 이전 경기가 사라져요. 되돌릴 수 없어요.','새 게임 시작',go);
   else go();
 }
@@ -480,7 +528,7 @@ function rules(){
    <p class="intro"><b>${course?school.name(course.prefs):Voyage.modes[g].name+' · 별 '+g+'개'}</b>가 목표예요. 내 차례에 할 일은 한 가지예요. 보석은 쓰면 사라지지만 건물의 할인은 끝까지 남아요.</p>
    <div class="guide"><b>1</b><p><strong>보석 가져오기</strong>${first?'원하는 보석 두 개를 골라요. 같은 색도 괜찮아요.':'다른 색 3개를 골라요. 한 색이 4개 이상 남았다면 그 색만 2개 가져와도 돼요.'} 선택을 확정하면 차례가 끝나요. 가격이 맞는 건물은 내 차례에 따로 지어요.</p></div>
    <div class="guide"><b>2</b><p><strong>건물 짓기</strong>카드 아래 보석을 내면 왼쪽 위 별을 얻고 오른쪽 위 색을 앞으로 한 개씩 아껴요. 카드 아래에는 할인을 뺀 가격이 보여요. 초록 체크가 있으면 지을 수 있어요. ${first?'':'별이 0개인 건물도 계속 할인해 줘요.'}</p></div>
-   ${first?'':`<div class="guide"><b>3</b><p><strong>내 건물로 찜하기</strong>지금은 짓지 않고 따로 보관해요. 다른 사람은 가져갈 수 없어요. 두 장까지 찜할 수 있고, 지을 때 보석을 내요. 남은 무지개 보석이 있으면 한 개 받아요. 부족한 색을 알아서 대신해요.</p></div>
+   ${first?'':`<div class="guide"><b>3</b><p><strong>나만 짓게 찜하기</strong>지금은 짓지 않고 따로 보관해요. 다른 사람은 가져갈 수 없어요. 두 장까지 찜할 수 있고, 지을 때 보석을 내요. 남은 무지개 보석이 있으면 한 개 받아요. 부족한 색을 알아서 대신해요.</p></div>
    <h3>왕국 방문객</h3><p>방문객이 원하는 할인 색과 건물 단계를 먼저 갖추면 별을 더 받아요. 한 차례에 한 명만 초대해요. 둘 이상이면 골라요. 남은 손님은 다음 차례에도 초대할 수 있지만 다른 선장이 먼저 데려갈 수 있어요. 눈 표시는 상대도 지을 수 있는 건물이에요.</p>`}
    ${g===20?'<p><b>비밀 설계도</b> · 내 찜에서 단계를 고르면 맨 위 뒷면 카드 한 장을 받아요. 결과는 나만 볼 수 있어요.</p>':''}
    ${!first?'<p>무지개까지 10개만 보관해요. 넘치면 가진 일반 보석을 골라 돌려줘요. 이미 10개면 찜해도 무지개를 받지 않아요. 건물을 지을 때 무지개로 아낄 색도 고를 수 있어요.</p>':''}
@@ -676,9 +724,10 @@ function kingdoms(){
 }
 function inspect(i){
  const p=s.seats[i],v=totalOf(p),d=discount(p);
+ const saved=Lesson.savings(p);
  const groups=d.slice(0,s.supply.length).map((n,color)=>{
    if(!n)return '';
-   return `<h3>${orb(color,22)} ${N[color]} 보석 ${n}개씩 할인</h3>`+p.route.filter(id=>C[id].bonus===color).map(id=>`<div class="rline">${art(id,'thumb')}<div>${C[id].name}<small>${TIERS[C[id].tier]} 건물</small></div><b>${pts(id)}점</b></div>`).join('');
+   return `<h3>${orb(color,22)} ${N[color]} 보석 ${n}개씩 할인</h3>`+p.route.map((id,j)=>C[id].bonus===color?`<div class="rline">${art(id,'thumb')}<div>${C[id].name}<small>${TIERS[C[id].tier]} · 보석 ${saved[j]}개 절약</small></div><b>${pts(id)}점</b></div>`:'').join('');
  }).join('');
  popup('inspect',esc(p.name)+'의 왕국',`<p>별 ${v.total}개 · 건물 ${p.route.length}채${simple()?'':' · 찜한 건물 '+p.hand.length+'장'}</p>
  ${skyline(p,'view')}${glory(p)}${btn('challenges:'+i,'이번 판 도전','soft full')}${stocks(p,true)}${simple()?'':`<div class="bill">건물 ${v.ports}점 · 보너스 ${v.bonus}점</div><p>초대한 손님 · ${p.prizes.map(mid=>portrait(mid)+Voyage.missions[mid].name).join(', ')||'아직 없어요'}</p>`}
@@ -749,8 +798,9 @@ function card(id,p){
  const fresh=lastChange?.next===id;
  const related=focusGoal>=0&&Voyage.progress({...p,route:[...p.route,id]},focusGoal).count>Voyage.progress(p,focusGoal).count;
  const tag=p.hand.includes(id)?'내 찜':p.target===id?'표시 중':rivals?ico('eye',14)+'<span class="sr">상대도 지을 수 있어요</span>':'';
+ const reduced=recentBuild.get(s.seats.indexOf(p))?.affected.includes(id);
  const missing=q.missing.findIndex(Boolean),free=!sum(q.need);
- const badge=q.short===1?(q.pay[5]?'':orb(missing,15))+' 1개 더':'';
+ const badge=q.short===1?(q.pay[5]?'':orb(missing,15))+' 1개 부족':'';
  const cost=free?'보석 없이':amounts(q.need);
  return btn('card:'+id,`${art(id)}
    <span class="points">${ico('star',15)}${pts(id)}<span class="sr">점</span>${bonus?'<em>+'+bonus+'<span class="sr"> 보너스</span></em>':''}</span>
@@ -760,7 +810,7 @@ function card(id,p){
    ${badge?'<span class="statuschip">'+badge+'</span>':''}
    <span class="outlook" hidden>받으면 가능</span>${related?'<span class="sr">선택한 목표에 필요한 건물</span>':''}<span class="island">${c.name}</span>
    <span class="fare"><span class="sr">할인 적용 가격</span>${cost}${q.ok?'<b>'+ico('check',15)+'<span>지금 지어요</span></b>':'<span class="sr">보석 '+q.short+'개 부족</span>'}</span>`,
-   'port'+(related?' related':'')+(q.ok?' afford':'')+(free?' free':'')+(p.hand.includes(id)?' booked':'')+(p.target===id?' marked':''),me().bot?'disabled':'');
+   'port'+(reduced?' v9Reduced':'')+(related?' related':'')+(q.ok?' afford':'')+(free?' free':'')+(p.hand.includes(id)?' booked':'')+(p.target===id?' marked':''),me().bot?'disabled':'');
 }
 function rivalLine(o,i){
  if(simple()||o===own())return '';
@@ -788,7 +838,7 @@ function hand(){
   <p>${orb(5,20)} 무지개 보석 · 내 것 ${p.stock[5]}개 / 창고 ${Voyage.moon(s)}개</p><p>부족한 색을 자동으로 대신해요.</p>
   ${p.hand.length?'<p>나만 지을 수 있어요. 카드를 골라 보석을 내고 지어요.</p>':'<p>아직 카드가 없어요. 마음에 드는 카드를 눌러 먼저 찜할 수 있어요. 한 차례가 필요해요.</p>'}
   <div class="handgrid">${p.hand.map(id=>`<div class="heldCard">${card(id,p)}<small>${C[id].name} · ${quote(p,id).ok?'건설 가능':quote(p,id).short+'개 부족'}</small></div>`).join('')}</div>
-  ${s.config.goal===20?`<h3>비밀 설계도</h3><p>단계를 골라 뒷면 카드 한 장을 찜해요. 내 찜에서 나만 볼 수 있어요. 한 차례를 써요. ${Voyage.bonusMoon(s,p)?'무지개 +1':'이번엔 무지개 없이 받아요.'}</p>
+  ${s.config.goal===20?`<h3>비밀 설계도</h3><p>어떤 건물이 나올지 몰라요. 단계를 고르면 한 차례를 써서 한 장을 찜해요. 내 찜에서 나만 볼 수 있어요. ${Voyage.bonusMoon(s,p)?'무지개 +1':'이번엔 무지개 없이 받아요.'}</p>
   <div class="choices">${TIERS.map((name,i)=>btn('blind:'+i,name+' 찜','pick',p.hand.length===2||!s.decks[i].length||lastRound()?'disabled':'')).join('')}</div>`:''}
   ${btn('close','게임판으로','secondary full')}`);
 }
@@ -856,7 +906,7 @@ function tip(stage){
  const selector=p.hand.includes(id)?'[data-a="hand"]':'[data-a="card:'+id+'"]';
  app.querySelectorAll(selector).forEach(el=>el.classList.add('suggested'));
  if(pick.kind==='take')for(const i of pick.picks)app.querySelector('[data-a="pick:'+i+'"]').classList.add('suggested');
- if(pick.kind==='hold')return C[id].name+' 내 건물로 찜하기';
+ if(pick.kind==='hold')return C[id].name+' 나만 짓게 찜하기';
  if(pick.kind==='buy')return (p.hand.includes(id)?'찜한 건물에서 ':'')+C[id].name+' 짓기 · '+(resultOf(p,id).delta?'별 +'+resultOf(p,id).delta:N[C[id].bonus]+' 할인');
  return pick.picks.map(i=>N[i]).join(' + ')+' 가져오기 · '+C[id].name;
 }
@@ -937,7 +987,17 @@ function placeBank(){
  }
 }
 docked.addEventListener('change',placeBank);
+function priceStory(p,owner){
+ const build=recentBuild.get(owner);
+ if(!build)return '';
+ const id=build.affected.find(k=>s.market.includes(k));
+ if(id==null)return '';
+ const amount=sum(quote(p,id).need);
+ return `<div class="v9Price" role="status">${art(build.id,'token')}<span>${C[build.id].name} · ${N[build.color]} 1개씩 할인</span>
+ <span>→ ${C[id].name} <b>${amount+1}개 → ${amount}개</b></span></div>`;
+}
 function board(reset=false){
+ const oldTop=reset?0:app.querySelector('.shell')?.scrollTop||0;
  screen='board';document.body.className='atsea';app.className=(simple()?'sea starter':'sea expert')+(course?' inClass':'');
  const p=own(),current=me(),ai=current.bot,last=s.log[0];
  const tiers=[2,1,0].map(t=>`<div class="tier tier${t}"><div class="tiername"><span aria-hidden="true">${'◆'.repeat(t+1)}</span>${TIERS[t]}</div>
@@ -949,16 +1009,16 @@ function board(reset=false){
  const blueprint=secret?C[p.hand.at(-1)]:null;
  const growth=blueprint?'비밀 설계도 · '+blueprint.name+' · '+(quote(p,blueprint.id).ok?'건설 가능':quote(p,blueprint.id).short+'개 부족'):growthNote(owner);
  const lastId=lastChange?.id??recentBuild.get(last?.who)?.id;
- const handShortcut=simple()?'':btn('hand',p.hand.map(id=>art(id,'token')).join('')+'내 찜 '+p.hand.length+'/2'+(held?' · 가능':s.config.goal===20&&p.hand.length<2?' · 비밀 설계도':''),'shortcut inline',ai?'disabled':'');
+ const handShortcut=simple()?'':btn('hand','내 찜 '+p.hand.length+'/2'+(held?' · 가능':s.config.goal===20&&p.hand.length<2?' · 비밀 설계도':''),'shortcut inline',ai?'disabled':'');
 
  app.innerHTML=`<div class="shell">
-   <header>${iconBtn('exit','홈으로','back')}<span class="brand">${ico('moon',22)}달빛 항로</span>
+   <header>${iconBtn('exit',room?.joined?'수업 도움':'홈으로','back')}<span class="brand">${ico('moon',22)}달빛 항로</span>
    <span class="round">${ico('flag',16)} ${course?'<span id="classRound">'+school.short(s,course)+'</span>':`${goalTitle()} ${s.config.goal}점 <small>· ${s.config.mode==='ai'?showLevel(s.config.level)+' AI · ':''} ${s.round}라운드</small>`}</span>
    <span class="tools">
     ${iconBtn('menu','게임 메뉴','tune')}${wide?btn('fold',ico('eye'),'icon','aria-label="보조 메뉴" aria-controls="secondary" aria-expanded="'+!collapsed+'"'):''}
     <span id="secondary" ${wide&&collapsed?'hidden':''}>${iconBtn('log','게임 기록','log')}${titleSound()}</span>
     ${iconBtn('rules','게임 방법','book')}</span></header>
-   ${course?school.bar(s,course):''}
+   ${course?school.bar(s,course,false,room):''}
    ${course&&undoText&&s.rev<=undoRev?'<p class="scCompare">앞서 한 선택 · '+esc(undoText)+'<br>'+(s.rev===undoRev?'다시 한 선택 · '+esc(last.text):'다른 행동을 해 보고 비교해요.')+'</p>':''}
    <div class="players n${s.seats.length}">${players()}</div>
    ${missionStrip(p)}
@@ -968,6 +1028,9 @@ function board(reset=false){
    ${last?.reason?btn('explain','AI 설명','why','aria-label="AI 행동 이유 보기"'):''}
    ${btn('tip',ico('sun',16)+'힌트','tipbtn',course?.prefs.hints===0?'hidden disabled':ai?'disabled':'aria-pressed="false"')}</div>
    ${simple()&&guided&&!ai&&!p.route.length?`<div class="coach"><span>${s.market.some(id=>id>=0&&quote(p,id).ok)?'② 초록 체크가 있는 건물을 지어요.':'① 보석 2개 모으기 → ② 가격이 맞으면 짓기'}</span>${btn('hide','건너뛰기','inline')}</div>`:''}
+   ${!ai?priceStory(p,owner):''}
+   <nav class="v9Jump" aria-label="건물 단계 이동">${TIERS.map((t,j)=>btn('tier:'+j,t,'inline')).join('')}
+   ${btn('compact',compact?'보유량 펼치기':'보유량 접기','inline','aria-expanded="'+!compact+'"')}</nav>
    <div class="board">
     <section class="market" aria-label="지을 건물">
       <div class="label skyhead">${btn('challenges:'+owner,quest?quest.name+' '+quest.value+'/'+quest.limit:'도전','challengeLink',ai?'disabled':'')}<span class="${growth?'growth':''}">${growth||(quest?'한 차례에 한 행동':'한 차례에 하나만 · 모으기 / 짓기'+(simple()?'':' / 찜하기'))}</span></div>
@@ -984,6 +1047,7 @@ function board(reset=false){
        <div class="label"><h2>${s.config.limit?`보석 ${sum(p.stock)}/10`:'내 왕국'}</h2>${handShortcut}${btn('view:'+owner,'내 섬 '+ico('arrow',14),'inline')}</div>
        ${btn('view:'+owner,skyline(p,'board'),'minimap','aria-label="내 왕국 크게 보기"')}
        ${stocks(p)}
+       ${p.hand.length?'<div class="v9Hand">'+p.hand.map(id=>btn('card:'+id,C[id].name+' · '+(quote(p,id).ok?'가능':quote(p,id).short+'개 부족'),'inline',ai?'disabled':'')).join('')+'</div>':''}
        ${targetLine(p)}
      </section>
      ${simple()?'':`<section class="box reserved">
@@ -996,6 +1060,8 @@ function board(reset=false){
    ${course?'<p class="tiny">'+(classWarning||(recover?'이 탭에서 2시간 이내 복구 가능':'새로고침하면 수업이 사라져요.'))+'</p>':shared||!storage?'<p class="tiny">이 창에서만 진행 중 · 새로고침하면 사라져요.</p>':''}
  </div>`;
  placeBank();
+ app.classList.toggle('compact',compact);
+ app.querySelector('.shell').scrollTop=oldTop;
  if(last?.text.includes('달성'))app.querySelector('.requests')?.classList.add('celebrate');
  if(reset)scrollTo(0,0);
  if(!ai){
@@ -1017,7 +1083,7 @@ function drawSelection(){
  const status=Voyage.collection(s,selection);
  collect.disabled=!status.done&&!!sum(s.supply);cancel.disabled=!count;
  $('picks').innerHTML=selection.map((i,k)=>btn('remove:'+k,orb(i,19)+ico('x',13),'removegem',`aria-label="${N[i]} 보석 한 개 빼기"`)).join('');
- collect.textContent=!sum(s.supply)?'창고 다시 열기':status.done?takeLabel():count?'보석 '+count+'개 선택':'가져오기';
+ collect.textContent=!sum(s.supply)?'창고 다시 열기':status.done?takeLabel():count?(simple()?'하나 더 골라요':'보석 '+count+'개 선택'):'가져오기';
  updateOutlook(status);
  $('picktext').textContent=status.message;
 }
@@ -1071,13 +1137,15 @@ function openPort(id,keepSwap=false){
  const keep=!simple()&&!inHand;
  const choices=q.ok?btn('buy',(free?'보석 없이 짓기':'건물 짓기')+(t.delta?' · ★ +'+t.delta:' · 할인 얻기')+(pointRace()&&t.total>=targetScore()?' · 목표 달성':''),'primary'):
    done?btn('receive',takeLabel(),'primary'):btn('toBank','보석 고르러 가기','primary');
- const reserve=keep?btn('reserve','내 건물로 찜하기','soft',p.hand.length===2?'disabled':''):'';
+ const reserve=keep?btn('reserve','나만 짓게 찜하기','soft',p.hand.length===2?'disabled':''):'';
+ const affected=s.market.filter(k=>k>=0&&k!==id&&quote(p,k).need[c.bonus]>0);
  popup('port',c.name,`
   <div class="portScroll" tabindex="0">
   <div class="example">${art(id,'mini')}<div><b>${TIERS[c.tier]} 건물 · ${ico('star',16)} ${pts(id)}점</b>
-  <p>${orb(c.bonus,19)} 지으면 ${N[c.bonus]} 보석을 매번 1개씩 아껴요.</p></div></div>
+  <p>${orb(c.bonus,19)} ${pts(id)?'별을 얻고 ':''}앞으로 ${N[c.bonus]} 보석을 1개씩 아껴요.</p></div></div>
   <div class="forecast"><div><b>${t.delta?'지으면 별 +'+t.delta:'별 대신 할인 받기'}</b><strong>${t.total-t.delta}점 → ${t.total}점</strong></div>
    ${t.bonus?'<span>'+gainLine(id,t.prizes)+'</span>':''}</div>
+  ${affected.length?`<div class="v9Link"><b>${orb(c.bonus,18)} 할인으로 바뀌는 가격</b>${affected.slice(0,2).map(k=>{const n=sum(quote(p,k).need);return '<span>'+C[k].name+' · '+n+'개 → '+(n-1)+'개</span>';}).join('')}</div>`:''}
   ${course?school.visual(id,q,s.config.goal):q.saved||!simple()?costRows(id,q.need,true):'<p>원래 가격 '+gems(costOf(id))+'</p>'}
   <div class="bill" role="status">${summary}</div>${payWild}
   ${t.options.length>1?'<p>여러 손님 중 한 명을 고를 수 있어요. 위 점수는 가장 높은 경우예요.</p>':''}
@@ -1085,7 +1153,7 @@ function openPort(id,keepSwap=false){
    <div>${q.pay.slice(0,5).map((n,i)=>n?btn('swap:'+i,orb(i,20)+N[i],'soft',q.pay[5]===p.stock[5]?'disabled':''):'').join('')}
    ${swap.length?btn('resetSwap','자동으로','soft'):''}</div></div>`:''}
   ${warning?'<p>'+warning+'</p>':''}
-  ${!q.ok||p.target===id?btn('pin',ico('flag',16)+(p.target===id?'표시 끄기':'필요한 보석 표시')+' · 차례 유지','pinbtn inline'):''}
+  ${!q.ok||p.target===id?btn('pin',ico('flag',16)+(p.target===id?'표시 끄기':'기억해 두기')+' · 내 차례 유지','pinbtn inline'):''}
   ${!simple()&&rivals.length?'<p class="rival">'+ico('eye',18)+' 지금 지을 수 있는 상대 · '+rivals.map(x=>esc(x.name)+' ('+resultOf(x,id).total+'점'+(pointRace()&&resultOf(x,id).total>=targetScore()?' · 목표 도달':'')+')').join(', ')+'</p>':''}
   </div><div class="portActions">
    ${keep?'<p>'+(p.hand.length===2?'이미 두 장을 찜했어요.':lastRound()?'마지막 차례에 찜하면 지을 기회가 없어요.':'찜하면 차례가 끝나고 나중에 나만 지을 수 있어요. '+(gift?'무지개 보석 +1':'보석이 없거나 가방이 가득 차서 찜만 가능해요.'))+'</p>':''}
@@ -1096,7 +1164,7 @@ function openPort(id,keepSwap=false){
 function shield(){
  clearTimeout(timer);close();selection=[];screen='shield';app.className='veil';document.body.className='atsea';
  app.innerHTML=`<section class="cover">${mark}<p>${course?'<span id="classRound">'+school.short(s,course)+'</span> · '+school.goal(course.prefs):(s.last>=0?'마지막 라운드':s.round+'라운드')+' · 목표 '+s.config.goal+'점'}</p><h1>${esc(me().name)}</h1>
- <p>차례예요. 기기를 넘겨주세요.</p>${getsAid(s.turn)?`<p>후순위 응원 보석으로 ${orb(Voyage.aidColor(s,s.turn),22)} ${N[Voyage.aidColor(s,s.turn)]} 1개를 받았어요.</p>`:''}${course?school.bar(s,course,true)+(classWarning?'<p role="alert">'+esc(classWarning)+'</p>':''):''}${btn('unlock',ico('eye')+'내 차례 시작','primary full')}${btn('exit','홈으로','quiet')}</section>`;
+ <p>차례예요. 기기를 넘겨주세요.</p>${getsAid(s.turn)?`<p>후순위 응원 보석으로 ${orb(Voyage.aidColor(s,s.turn),22)} ${N[Voyage.aidColor(s,s.turn)]} 1개를 받았어요.</p>`:''}${course?school.bar(s,course,true,room)+(classWarning?'<p role="alert">'+esc(classWarning)+'</p>':''):''}${btn('unlock',ico('eye')+'내 차례 시작','primary full')}${room?.joined?'':btn('exit','홈으로','quiet')}</section>`;
  scrollTo(0,0);clearNotice();
 }
 function result(){
@@ -1111,6 +1179,8 @@ function result(){
  <div class="scores${simple()?' basic':''}"><div><span>선장</span><span>건물 수</span>${simple()?'':'<span>건물 점수</span><span>보너스</span>'}<span>총점</span></div>
  ${sorted.map(v=>btn('view:'+v.i,`<span>${esc(v.name)}</span><span>${v.count}채</span>${simple()?'':`<span>${v.ports}</span><span>${v.bonus}</span>`}<b>${v.total}</b>`,v.won?'win':'')).join('')}</div>
  <p class="lastplay">마지막 행동 · ${esc(s.seats[s.log[0].who].name)} · ${esc(s.log[0].text)}</p>
+ ${school.ending(s)}
+ ${s.opening!=null?btn('sameBoard','같은 판 · 다른 전략으로 재도전','secondary full'):''}
  <div class="recap">${skyline(s.seats[hero],'end')}${glory(s.seats[hero])}</div>
  <div class="resultlinks">${btn('kingdoms','왕국 비교','secondary')}${btn('challenges:'+hero,'도전 기록','secondary')}</div>
  ${nextGoal?btn('advance','새로운 규칙에 도전 · '+Voyage.modes[nextGoal].name+' '+nextGoal+'점','soft full'):''}
@@ -1121,7 +1191,7 @@ function resume(mask=true,reset=true){
  clearTimeout(timer);selection=[];locked=false;close();
  if(s.phase==='end'){result();return;}
  audio?.scene(true,course?lastRound()||pointRace()&&s.seats.some(p=>totalOf(p).total>=targetScore()-3):s.seats.some(p=>totalOf(p).total>=s.config.goal-3));
- if(mask&&s.config.mode==='local'&&!demo()){shield();return;}
+ if(mask&&s.config.mode==='local'&&!demo()&&!sharedTable()){shield();return;}
  board(reset);
  if(me().bot)timer=setTimeout(bot,[650,300,90][speed]);
 }
@@ -1277,7 +1347,10 @@ async function storeState(candidate,fresh=false,planning=false){
  if(fresh)tracked=-1;
  if(changed&&candidate.config.mode==='local')search=null;
  s=candidate;invalid=false;
- if(course)backupClass();
+ if(course){
+   if(changed&&!planning)room.wants[s.turn]=-1;
+   backupClass();
+ }
  if(planning){
    locked=false;close();
    if(document.hidden&&s.config.mode==='local'){shield();return;}
@@ -1324,6 +1397,7 @@ function bot(){
  if(document.hidden||modal){timer=setTimeout(bot,350);return;}
  const v=Voyage.view(s),t=performance.now();
  try{
+   if(course&&lastRound())v.last=s.turn;
    const a=Voyage.decide(v);
    if(performance.now()-t>3000)throw Error();
    storeState(course?Lesson.advance(s,course,a):Voyage.move(s,a));
@@ -1341,7 +1415,7 @@ function goBack(toHome=false){
    close();return;
  }
  if(!toHome&&screen==='board'&&selection.length){const i=selection[0];selection=[];drawSelection();focusAction('pick:'+i,app);return;}
- if(course){endPrompt();return;}
+ if(course){if(room.joined)classSupport();else endPrompt();return;}
  if(screen==='board'||screen==='shield'){
    const note=storage&&!shared?'확정한 행동은 저장했어요. 홈에서 이어할 수 있어요.':'이 창을 닫거나 새로고침하기 전까지 이어할 수 있어요.';
    ask(note+(selection.length?' 아직 확정하지 않은 보석 선택은 취소돼요.':''),'홈으로',home);
@@ -1356,6 +1430,16 @@ function action(key,el){
  if(screen==='board'||['quick','start','resume','again','unlock','lessonPlay','practice'].includes(a))audio?.unlock();
  if(manage(a))return;
  if(a==='menu'){menu();return;}
+ if(a==='tier'){
+   const row=app.querySelector('.tier'+n);
+   row.scrollIntoView({block:'center'});
+   const target=row.querySelector('button:not(:disabled)');
+   if(target instanceof HTMLElement)target.focus({preventScroll:true});return;
+ }
+ if(a==='compact'){
+   compact=!compact;app.classList.toggle('compact',compact);
+   el.setAttribute('aria-expanded',String(!compact));el.textContent=compact?'보유량 펼치기':'보유량 접기';return;
+ }
  if(a==='speed'){
    speed=n;document.documentElement.dataset.speed=b;
    if(!course)try{localStorage.setItem('moonroute-speed',b);}catch{/* 이번 창에만 적용 */}
@@ -1405,6 +1489,7 @@ function action(key,el){
    setup();return;
  }
  if(a==='again'){begin(s.config);return;}
+ if(a==='sameBoard'&&screen==='result'&&!course&&s.opening!=null){begin(s.config,s.opening);return;}
  if(a==='resume'){resume();return;}
  if(a==='unlock'){resume(false);return;}
  if(a==='view'){if(modal==='kingdoms')remember(kingdoms);inspect(n);return;}
@@ -1480,7 +1565,10 @@ function action(key,el){
 }
 document.addEventListener('input',e=>{
  const field=e.target;
- if(course&&screen==='result'&&field instanceof HTMLTextAreaElement&&field.hasAttribute('data-note')){
+  if(course&&screen==='result'&&field instanceof HTMLTextAreaElement&&field.hasAttribute('data-team')){
+   room.line=field.value.slice(0,80);return;
+  }
+  if(course&&screen==='result'&&field instanceof HTMLTextAreaElement&&field.hasAttribute('data-note')){
    notes[student].text[Number(field.dataset.note)]=field.value.slice(0,80);return;
  }
  if(!(field instanceof HTMLInputElement))return;
@@ -1528,6 +1616,11 @@ window.addEventListener('storage',e=>{
    if(course)exitClass(false);else if(screen==='home')home();
  }
  if(e.key===KEY||e.key===null)checkTab()});
+window.addEventListener('beforeunload',e=>{
+ if(course&&(!recover||selection.length||room.line||notes.some(v=>v.text.some(Boolean)||v.tags.length))){
+   e.preventDefault();e.returnValue=true;
+ }
+});
 window.addEventListener('pagehide',()=>{audio?.pause(true);document.documentElement.classList.add('away')});
 window.addEventListener('pageshow',e=>{
  if(e.persisted){if(course)exitClass(false);restore8=null;load();discoverClass();home();audio?.pause(document.hidden);}

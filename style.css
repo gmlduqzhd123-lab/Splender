@@ -1464,3 +1464,64 @@ html[data-speed="2"] .port .porttag{opacity:1}
  .wide .inClass .shell .market .tier .island{font-size:16px}
  .wide .inClass .market .tier .port .statuschip{top:32px}
 }
+/* 9.0 · 건물에서 달라진 가격과 한 수 돌아보기 */
+.v9Jump,.v9Hand{display:none}
+.v9Link,.v9Price,.v9Sheet,.v9Story{background:#102d49;border:1px solid #487493;border-radius:15px;color:#e2f2ff;line-height:1.55;word-break:keep-all}
+.v9Price,.v9Link{display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:2px 14px;font-size:14px;margin:6px auto;padding:5px 10px}
+.v9Link b,.v9Price b,.v9Story b,.v9Sheet h2{color:#89f6da}
+.v9Price .token{width:36px;height:27px;flex-shrink:0}
+.port.v9Reduced .fare{background:#07505a;color:white}
+@media(prefers-reduced-motion:no-preference){
+ html:not([data-speed="2"]) .port.v9Reduced .fare{animation:v9cost .6s ease-out}
+ @keyframes v9cost{from{background:#136b69;box-shadow:inset 0 0 0 2px #aaffeb}}
+}
+.v9Sheet,.v9Story{margin:12px auto;text-align:left;padding:12px 16px}
+.v9Sheet h2{font-size:20px;margin:0}
+.v9Sheet textarea,#adult{display:block;width:100%;padding:10px;border:1px solid #759ab9;color:white;background:#061932;resize:vertical;border-radius:10px;margin:6px 0;font:inherit}
+.v9Sheet textarea::placeholder{color:#b5cce1}
+.v9Sheet small{display:block;margin:8px 0 0}
+.v9Story{padding-block:3px}
+.v9Story summary,dialog[data-mode=support] summary{padding:12px 0;cursor:pointer;color:#ffdc91;font-weight:700}
+.v9Story div{display:grid;border-top:1px solid #436689;padding:8px 0;font-size:15px}
+.v9Story summary:focus-visible,.v9Jump button:focus-visible{outline:3px solid #ffe191;outline-offset:2px}
+.v9Story p{margin:5px 0 10px}
+.scBar .scTag .orb{vertical-align:middle}
+@media(max-width:680px) and (min-height:501px){
+ .v9Jump{display:flex;justify-content:center;gap:4px;margin:3px 0 6px}
+ .sea .shell .market .skyhead:not(:has(.challengeLink)){display:none}
+ .sea .shell .market .tier .port.v9Reduced .fare{background:#064950}
+ .sea.compact .shell .v9Price{display:none}
+ .sea.compact .shell .turn{min-height:26px}
+ .sea.compact .shell .board .market .tier .port{height:clamp(74px,12.5dvh,96px);min-height:74px}
+ .sea.compact .shell .board .market .tier .port .statuschip{top:23px}
+ .sea.compact .shell .market .tier .island{display:none}
+ .v9Jump button.inline,.v9Hand button.inline{font-size:13px;color:#d1f1ff;background:#102e4a;border:1px solid #46708c;border-radius:10px;min-height:38px;padding:4px 9px}
+ .v9Jump button.inline{flex:1}
+ .v9Jump button.inline:last-child{flex:1.8;white-space:nowrap}
+ .sea.compact>.stores .cargo .ledger,.sea.compact .board .minimap{display:none}
+ .v9Hand{display:flex;gap:3px;width:100%}
+ .sea>.stores .cargo .v9Hand button.inline{display:inline-flex;flex:1;font-size:12px;color:#ffe4a1;padding:3px;min-height:40px}
+ .v9Price,.v9Link{font-size:13px;gap:1px 6px}
+ .v9Price .token{display:none}
+ .sea .shell .market .tier .port .statuschip{font-size:11px;padding-inline:3px}
+ .sea .shell .market .tier .port:has(.statuschip) .porttag{display:none}
+ .sea>.stores #picktext{font-size:12px}
+ .sea .shell .market .tier{scroll-margin:8px}
+ .v9Sheet,.v9Story{padding-inline:12px}
+}
+@media(max-width:359px){.v9Jump button.inline{font-size:12px;padding:4px}.sea .shell .market .tier .port .statuschip .orb{display:none}}
+@media(min-width:1000px){
+ .wide .scStudy .mini{width:100%;max-width:440px;height:160px}
+ .wide .scStudy p,.wide .v9Price,.wide .scStudy .scBill{font-size:21px}
+ .wide .scStudy button{font-size:20px;min-height:54px}
+}
+@media(min-width:1000px) and (max-height:850px){
+ .inClass.expert .players:not(.n2) .rivalLine{display:none}
+ .inClass .shell .scBar{display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:4px 12px}
+ .inClass .shell .scBar>div+div{margin-top:0}
+ .inClass .shell .v9Price{margin:2px auto;padding:2px 10px}
+ .inClass .shell .skyhead:has(.growth) .growth{font-size:14px}
+}
+@media(max-width:520px){
+ .scResult .scPicks:has(>button:nth-child(4)){display:grid;grid-template-columns:1fr 1fr}
+}

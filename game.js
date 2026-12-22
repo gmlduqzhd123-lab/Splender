@@ -269,7 +269,7 @@ const modes={
    const available=Math.min(3,s.supply.filter(Boolean).length);
    const done=start?count===2:count>0&&(count===available||count===2&&distinct===1);
    if(!start&&available<3)return {ok:true,done,message:!available?'창고가 비었어요':done?picks.map(i=>NAMES[i]).join(' + '):'남은 색 '+available+'개 또는 4개 이상인 색 2개'};
-   const message=done?picks.map(i=>NAMES[i]).join(' + '):start?count?'하나 더 골라요':'두 개 선택':!count?'다른 색 3개 또는 4개 이상인 색 2개':count===2?'다른 색 하나 더':s.supply[picks[0]]>=4?'같은 색 하나 또는 다른 색 둘':'다른 색 두 개 더';
+   const message=done?picks.map(i=>NAMES[i]).join(' + '):start?count?'2개 중 1개 선택 · 하나 더 골라요':'보석 2개를 골라요':!count?'다른 색 3개 또는 4개 이상인 색 2개':count===2?'다른 색 하나 더':s.supply[picks[0]]>=4?'같은 색 하나 또는 다른 색 둘':'다른 색 두 개 더';
    return {ok:true,done,message};
  }
  const overflow=(s,p,picks)=>s.config.limit?Math.max(0,sum(p.stock)+picks.length-10):0;
@@ -373,7 +373,10 @@ function validate(s,classroom=false){
    const integer=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b;
    const list=(a,min,max=min)=>Array.isArray(a)&&integer(a.length,min,max);
    const keys=(o,names)=>o&&Object.keys(o).sort().join(' ')===names;
-   check(keys(s,'aid config decks last log market missions phase rev round schema seats supply turn')&&s.schema===7);
+   // 새 경기만 시작판 번호를 보관한다. 7·8 버전 저장도 원래 형태로 읽는다.
+   const seeded=Object.hasOwn(s,'opening');
+   check(keys(s,'aid config decks last log market missions '+(seeded?'opening ':'')+'phase rev round schema seats supply turn')&&s.schema===7);
+   if(seeded)check(integer(s.opening,0,4294967295));
    check(list(s.seats,2,4)&&keys(s.config,'first goal level limit mode names style'));
    const n=s.seats.length,{first,mode,level,names,goal,limit}=s.config,end=s.phase==='end';
    check((end||s.phase==='turn')&&integer(s.rev,Number(end),1000000)&&integer(first,0,n-1));
