@@ -19,7 +19,7 @@ const Archive = (()=>{
     let data;
     try{data=JSON.parse(text)}catch{throw Error('파일을 읽을 수 없어요. JSON 백업을 골라 주세요.')}
     if(data?.format==='moonroutes'&&[1,2,3,4].includes(data.version))throw Error('이 파일은 이전 버전에서만 열 수 있어요. 현재 경기는 그대로예요.');
-    if(data?.format!=='moonroutes'||data.version!==7)throw Error('달빛 항로 7.0~9.0에서 저장한 일반 경기 백업을 선택해 주세요.');
+    if(data?.format!=='moonroutes'||data.version!==7)throw Error('달빛 항로 7.0~10.0에서 저장한 일반 경기 백업을 선택해 주세요.');
     if(!data.game||data.check!==checksum(data.game))throw Error('파일이 손상됐어요. 다른 백업을 골라 주세요.');
     try{
       return validate(data.game);

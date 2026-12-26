@@ -11,7 +11,17 @@ function SchoolUI({btn,ico,orb,art,esc,gems,glory,skyline}){
    ['어떤 보석을 모으면 두 건물 중 하나를 고를 수 있을까요?','지금 별을 받을까요, 할인을 얻고 다음에 더 큰 건물을 지을까요?','친구가 고른 건물과 가격을 비교해 봐요.'],
    ['누가 방문객을 먼저 만날 수 있을까요?','지금 한 장을 찜하면 무엇을 얻고 무엇을 포기할까요?','남은 차례에 별을 몇 개 더 얻을 수 있을까요?']
  ];
- const questions=['어떤 색을 몇 개 아꼈나요?','지금 짓거나 더 모은 이유는 무엇인가요?','방문객이나 상대의 선택이 계획을 어떻게 바꿨나요?'];
+ function question(s,l,i=-1){
+   const team=i<0;
+   const stats=team?l.stats:[l.stats[i]],players=team?s.seats:[s.seats[i]];
+   if(!players.some(p=>p.route.length))return '첫 건물을 지으려면 어떤 색이 더 필요했나요?';
+   if(team&&l.prefs.mode===3&&L.team(s,l.prefs,l.version).won)return '어떤 선택이 친구의 건설에 도움이 되었나요?';
+   if(players.some(p=>p.prizes.length))return '방문객을 초대할 때 어떤 건물이 도움이 되었나요?';
+   if(stats.some(t=>t.free))return '어떻게 보석을 내지 않고 지을 수 있었나요?';
+   if(stats.some(t=>t.saved))return '어떤 색을 몇 개 아꼈나요?';
+   if(team&&l.prefs.mode===3)return '다음에는 어떤 보석을 친구에게 남겨 주고 싶나요?';
+   return '첫 건물을 고른 이유가 무엇인가요?';
+ }
  const goal=p=>(p.end==='points'&&p.mode===3?'팀 ':'')+(p.limit||'')+titles[p.end];
  const name=p=>L.grades[p.grade]+' · '+L.modes[p.mode]+' · '+p.count+'인 · '+goal(p);
  const short=(s,l)=>L.last(s,l)?'마지막 라운드 · 한 번 남음':l.prefs.end==='rounds'&&l.prefs.limit===s.round+1?'내 차례 2번 남음':s.round+(l.prefs.end==='rounds'?'/'+l.prefs.limit:'')+'라운드';
@@ -59,13 +69,13 @@ function SchoolUI({btn,ico,orb,art,esc,gems,glory,skyline}){
  function bar(s,l,mask=false,room={}){
    const p=l.prefs,assigned=(l.questions.length+1)%(p.mode===0?1:p.count);
    const requests=(room.wants||[]).map((c,i)=>c>=0?`<span class="scTag">${i+1}번 · ${orb(c,17)} ${g.NAMES[c]} 남겨 주세요</span>`:'').join('');
-   return `<section class="scBar" aria-label="수업 진행"><div>
-   ${btn(room.joined?'scSupport':'scPause',ico('time',16)+'<span id="clock">'+clock(l)+'</span> · '+(room.joined?'도움':'멈춤'),'scTool')}
+   return `<section class="scBar ${p.end==='rounds'?'fixedRounds':''}" aria-label="수업 진행"><div>
+   ${btn(room.joined?'scSupport':'scPause',ico('time',16)+'<span id="clock">'+clock(l)+'</span><span class="clockDot"> · </span>'+(room.joined?'도움':'멈춤'),'scTool')}
    ${btn('scWait',p.mode===3?labels[role(s,s.turn)]+' · 요청':'생각 나누기','scTool')}
    ${p.mode===3&&(mask||room.open)?btn('scOpen',room.open?'교대 가림 켜기':'함께 보기','scTool'):''}
    ${p.mode===4?btn('scZoom','확대','scTool')+btn('scUndo','되돌리기','scTool',s.rev?'':'disabled'):''}
    ${!mask&&L.missionReady(s,l)?btn('scMath',(p.mode===0?'':(assigned+1)+'번 · ')+'수학 미션 '+(l.questions.length+1)+'/3','scTool maths'):''}
-   </div>${p.mode===3?'<div>'+tasks(s,l)+requests+'</div>':''}</section>`;
+   </div>${p.mode===3?'<div class="teamTasks">'+tasks(s,l)+(mask?requests:'')+'</div>':''}</section>`;
  }
  function wait(s,l,requests=null){
    return `<p>${prompts[l.prefs.grade][(s.round-1)%3]}</p>
@@ -161,7 +171,7 @@ function SchoolUI({btn,ico,orb,art,esc,gems,glory,skyline}){
  const early=(s,l)=>l.stop&&s.seats.every(x=>!g.score(x,s.config.goal).total);
  function ending(s){
    const rows=L.finish(s);
-   return `<details class="v9Story"><summary>승부를 바꾼 한 수 · 마지막 라운드</summary>
+   return `<details class="v9Story"><summary>마지막 라운드 · 점수와 행동</summary>
     ${rows.map((x,i)=>{
       const p=s.seats[i],line=s.log.find(e=>e.who===i);
       const saving=L.savings(p),best=saving.indexOf(Math.max(...saving));
@@ -173,37 +183,52 @@ function SchoolUI({btn,ico,orb,art,esc,gems,glory,skyline}){
         ${!x.card?'<span>'+plan+'</span>':''}</div>`;
     }).join('')}<p>다시 한다면 어떤 선택을 바꾸고 싶나요?</p></details>`;
  }
+ function teamJump(l,i){
+   const line=l.stats[i].line;
+   let peak=0,round=0;
+   for(let r=1;r<line.length;r++){
+     const diff=line[r]-line[r-1];
+     if(diff>peak){peak=diff;round=r;}
+   }
+   return peak?round+'라운드에 가장 많이 득점했어요 · 별 +'+peak:'';
+ }
  function dashboard(s,l,i,note,room){
    const p=s.seats[i],coop=l.prefs.mode===3,rows=coop||early(s,l)?s.seats.map((v,j)=>({i:j,name:v.name,total:g.score(v,s.config.goal).total})):g.rank(s);
    const awards=L.awards(s,l,i);
    const max=Math.max(1,...l.stats.flatMap(v=>v.line));
    const graph=l.stats.map((t,j)=>`<polyline fill="none" stroke="${['#ffdc87','#6ee7ce','#bda9ff','#ff988f'][j]}" stroke-width="${i===j?4:2}" opacity="${i===j?1:.55}" points="${t.line.map((v,r)=>(6+r*308/s.round)+','+(92-v*85/max)).join(' ')}"/>`).join('');
    const reflect=l.prefs.reflect&&!p.bot;
+   const jump=teamJump(l,i);
+   const endControls=room.joined?btn('scSupport','도움 · 선생님 메뉴','secondary full'):
+    btn('scAgain','같은 판 재도전','secondary')+btn('scLeave','기록 지우고 홈으로','quiet');
+   const personal=question(s,l,i);
    return `<section class="cover scResult">
-   <div class="eng">${L.grades[l.prefs.grade]} · 수업 마침</div><h1>${summary(s,l)}</h1>
+   <div class="eng">${L.grades[l.prefs.grade]} · 수업 마침</div><h1>${esc(summary(s,l))}</h1>
    <p>모두 ${s.round}번씩 행동했어요. ${coop?'팀 합계 '+g.sum(rows.map(v=>v.total))+'점':''}</p>
    ${early(s,l)?'<p>일찍 마쳐 모두 0점이에요. 순위 없이 각자 준비한 한 수를 살펴봐요.</p>'+rows.map(v=>'<p>'+esc(v.name)+' · 건물 '+s.seats[v.i].route.length+'채 · 보석 '+g.sum(s.seats[v.i].stock)+'개</p>').join(''):''}
    ${coop&&!early(s,l)?tasks(s,l):''}
-   ${ending(s)}
+   <div class="finishActions">${endControls}</div>
+   <div class="scPicks">${rows.map(v=>btn('scResult:'+v.i,esc(v.name)+' · '+v.total+'점','pick'+(v.i===i?' chosen':''),'aria-pressed="'+(v.i===i)+'"')).join('')}</div>
+   ${skyline(p,'end')}${glory(p)}<div>${awards.map(v=>'<span class="scTag met">'+v+'</span>').join(' ')}</div>
+   <div class="peak">${jump}</div>
    <section class="v9Sheet"><h2>우리 모둠 한 장</h2>
     <p>별 ${g.sum(rows.map(v=>v.total))}개 · 보석 ${g.sum(l.stats.map(t=>t.saved))}개 절약</p>
-    ${l.prefs.reflect?`<label>${questions[l.prefs.grade]}<textarea data-team maxlength="80" autocomplete="off" placeholder="함께 볼 한 줄 · 이름 없이 80자까지">${esc(room.line)}</textarea></label>`:''}
+    ${l.prefs.reflect?`<label>${question(s,l)}<textarea data-team maxlength="80" autocomplete="off" placeholder="함께 볼 한 줄 · 이름 없이 80자까지">${esc(room.line)}</textarea></label>`:''}
     ${btn('scTeamPng','모둠 결과 그림 저장','primary full')}
     <small>다 같이 보는 기록이에요. 저장한 그림은 기기에 남아요.</small>
    </section>
-   <div class="scPicks">${rows.map(v=>btn('scResult:'+v.i,v.name+' · '+v.total+'점','pick'+(v.i===i?' chosen':''),'aria-pressed="'+(v.i===i)+'"')).join('')}</div>
-   ${skyline(p,'end')}${glory(p)}<div>${awards.map(v=>'<span class="scTag met">'+v+'</span>').join(' ')}</div>
-   <div class="scReport">${details(s,l,i).map(v=>'<p>'+v+'</p>').join('')}
-   <h3>${p.name}의 라운드별 별 점수</h3>
+   ${ending(s)}
+   <details class="scReport"><summary>자세히 보기 · 건설 기록과 점수 변화</summary>${details(s,l,i).map(v=>'<p>'+v+'</p>').join('')}
+   <h3>${esc(p.name)}의 라운드별 별 점수</h3>
    <svg class="scPlot" viewBox="0 0 320 100" role="img" aria-label="시작부터 순서대로 ${l.stats[i].line.join(', ')}점">${graph}</svg>
-   <p>${l.stats[i].line.join(' → ')}점</p></div>
-   ${reflect&&!room.public?`<fieldset class="scReflect"><legend>개인 활동 · 오늘 쓴 전략</legend>${plans.filter((_,j)=>j!==2||s.config.limit).map(v=>`<label><input type="checkbox" value="${v}" ${note.tags.includes(v)?'checked':''}>${v}</label>`).join('')}
-   ${l.prefs.grade?[0,1].map(j=>`<label>${j?'다음에 바꿔 볼 점':'가장 잘한 선택과 이유'}<textarea autocomplete="off" maxlength="80" data-note="${j}" placeholder="이름을 쓰지 마세요. 80자까지">${esc(note.text[j])}</textarea></label>`).join(''):'<p>좋았던 선택을 짝에게 말해 봐요.</p>'}
+   <p>${l.stats[i].line.join(' → ')}점</p></details>
+   ${reflect&&!room.public?`<fieldset class="scReflect"><legend>개인 활동 · 오늘 쓴 전략</legend><p>${personal}</p>${plans.map(x=>coop&&x==='상대 살피기'?'친구 돕기':x).filter((_,j)=>j!==2||s.config.limit).map(v=>`<label><input type="checkbox" value="${v}" ${note.tags.includes(v)?'checked':''}>${v}</label>`).join('')}
+   ${l.prefs.grade?[0,1].map(j=>`<label>${j?'다음에 바꿔 볼 점':'가장 잘한 선택과 이유'}<textarea autocomplete="off" maxlength="80" data-note="${j}" placeholder="이름을 쓰지 마세요. 80자까지">${esc(note.text[j])}</textarea></label>`).join(''):'<p>생각을 짝에게 이야기해 봐요.</p>'}
    <p>개인 입력은 다른 선장으로 바꾸면 지워져요. 먼저 그림을 저장하세요.</p></fieldset>`:''}
    ${btn('scPng',p.name+' 결과 그림 저장','secondary full')}
    <p>공용 기기에 저장한 그림은 사용 후 직접 지워 주세요.</p>
    <div>${btn('log','기록','quiet')+btn('kingdoms','왕국 비교','quiet')}</div>
-   ${room.joined?btn('scSupport','도움 · 선생님 메뉴','secondary full'):btn('scAgain','같은 판 · 다른 전략으로 재도전','secondary full')+btn('scLeave','수업 기록 지우고 홈으로','quiet full')}</section>`;
+</section>`;
  }
  function png(s,l,i,note,group=null){
    const canvas=document.createElement('canvas');canvas.width=1080;canvas.height=1520;
@@ -225,7 +250,7 @@ function SchoolUI({btn,ico,orb,art,esc,gems,glory,skyline}){
        line(t.best?'효율이 높은 건물   '+g.cards[t.best.id].name+'   ·   '+t.best.paid+'개로 '+t.best.earned+'점':'다음에는 첫 건물을 지어 봐요.');
      });
      if(l.prefs.reflect){
-       y+=32;line(questions[l.prefs.grade],35,'#98ecd9');
+       y+=32;line(question(s,l),35,'#98ecd9');
        const text=Array.from(group.replace(/\s+/g,' ').trim()||'함께 생각을 나눠 보세요.');
        for(let j=0;j<text.length;j+=28)line(text.slice(j,j+28).join(''),32);
      }
@@ -240,6 +265,7 @@ function SchoolUI({btn,ico,orb,art,esc,gems,glory,skyline}){
    t.forEach((v,r)=>ctx.lineTo(60+950*r/s.round,y+154-154*v/max));
    ctx.strokeStyle='#98ecd9';ctx.lineWidth=6;ctx.stroke();y+=230;
    if(l.prefs.reflect&&!s.seats[i].bot){
+     line(question(s,l,i),27,'#98ecd9');
      line('나의 전략   '+(note.tags.join(' · ')||'함께 이야기해 봐요.'),32,'#98ecd9');
      if(l.prefs.grade)note.text.forEach((value,j)=>{
        line(j?'다음에 바꿔 볼 점':'가장 잘한 선택과 이유',30,'#ffdc87');

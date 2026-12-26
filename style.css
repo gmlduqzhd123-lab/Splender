@@ -1490,15 +1490,9 @@ html[data-speed="2"] .port .porttag{opacity:1}
  .v9Jump{display:flex;justify-content:center;gap:4px;margin:3px 0 6px}
  .sea .shell .market .skyhead:not(:has(.challengeLink)){display:none}
  .sea .shell .market .tier .port.v9Reduced .fare{background:#064950}
- .sea.compact .shell .v9Price{display:none}
- .sea.compact .shell .turn{min-height:26px}
- .sea.compact .shell .board .market .tier .port{height:clamp(74px,12.5dvh,96px);min-height:74px}
- .sea.compact .shell .board .market .tier .port .statuschip{top:23px}
- .sea.compact .shell .market .tier .island{display:none}
  .v9Jump button.inline,.v9Hand button.inline{font-size:13px;color:#d1f1ff;background:#102e4a;border:1px solid #46708c;border-radius:10px;min-height:38px;padding:4px 9px}
  .v9Jump button.inline{flex:1}
  .v9Jump button.inline:last-child{flex:1.8;white-space:nowrap}
- .sea.compact>.stores .cargo .ledger,.sea.compact .board .minimap{display:none}
  .v9Hand{display:flex;gap:3px;width:100%}
  .sea>.stores .cargo .v9Hand button.inline{display:inline-flex;flex:1;font-size:12px;color:#ffe4a1;padding:3px;min-height:40px}
  .v9Price,.v9Link{font-size:13px;gap:1px 6px}
@@ -1525,3 +1519,213 @@ html[data-speed="2"] .port .porttag{opacity:1}
 @media(max-width:520px){
  .scResult .scPicks:has(>button:nth-child(4)){display:grid;grid-template-columns:1fr 1fr}
 }
+
+/* 10.0 · 한 차례의 선택, 공개 기록과 결과 */
+.learnMenu summary,.tokens summary,.scReport summary{cursor:pointer;min-height:44px;padding:10px;color:#a5f1e5;font-weight:800}
+.learnMenu summary{color:#f5faff;border:1px solid #7da0be77;border-radius:15px;background:#102846db}
+.learnMenu[open] summary{margin-bottom:6px}
+.fareName,.recapList{display:none}
+.v10Arena,.centerWing,.leftWing,.rightWing{min-width:0}
+.moveRow{display:grid;gap:3px;padding:9px 0;border-top:1px solid #6286a766;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.moveRow b,.peak,.moveRow small{color:var(--sea)}
+.moveRow small{font-size:13px}
+.recapLink{min-height:40px;white-space:nowrap;color:#c4f3ff;background:#143654;border:1px solid #436993;border-radius:12px;padding:4px 9px;font-size:14px}
+.comparePrice:not([hidden]){display:flex;align-items:center;gap:4px;padding:1px 4px;background:#10444b;border:1px solid #5bd0bb;border-radius:12px}
+.comparePrice .inline{min-height:40px;padding:2px;color:#c9fff6;line-height:1.4;font-size:14px}
+.comparePrice button:first-child{flex:1}
+.comparePrice button:last-child{flex:none}
+.comparePrice .icon{height:40px;width:40px}
+.market .port.checking{outline:2px solid #ffdc7d;outline-offset:1px}
+.stores .bank .bin:has(.requestChip){border-color:#ffdb8a}
+.requestChip{display:block;background:#ffe2a1;color:#132439;font-weight:bold;font-size:12px;padding:2px;border-radius:4px;line-height:1.2}
+.costRows tbody tr:nth-child(3){color:#9ffff1;font-weight:900;background:#12434b}
+.costRows tbody tr:last-child{color:#ffde99}
+.cover .finishActions{display:flex;justify-content:center;align-items:stretch;gap:8px;flex-wrap:wrap;margin:12px 0}
+.cover .finishActions button{flex:1 1 auto;min-height:46px;padding:9px 12px;font-size:15px}
+.cover .finishActions button.quiet{margin:0;border-radius:12px;border:1px solid var(--line)}
+.cover .receipt{margin:8px auto 12px;background:#103351;border:1px solid #46708c;padding:10px 14px;border-radius:16px;color:#b2fff3;line-height:1.5}
+.receipt .panorama{display:block;max-height:100px;margin:5px auto 0}
+.scResult>.panorama,.result .recap .panorama{max-height:160px}
+.peak{font-size:15px;font-weight:bold;margin-top:8px}
+.scResult .scReport summary{font-size:15px}
+.flight{display:flex;align-items:center;justify-content:center;gap:3px;color:#fff;font-weight:900}
+@media(prefers-reduced-motion:no-preference){
+ html:not([data-speed="2"]) .earnedNow,html:not([data-speed="2"]) .receipt .panorama,html:not([data-speed="2"]) .scResult>.panorama,html:not([data-speed="2"]) .result .recap .panorama{animation:arrival .5s ease-out}
+ html:not([data-speed="2"]) .finalcall,html:not([data-speed="2"]) .requests.celebrate{animation:shine .65s ease-out}
+}
+@keyframes arrival{from{opacity:.6;transform:translateY(5px) scale(.94)}65%{filter:brightness(1.3)}}
+@keyframes shine{45%{box-shadow:0 0 28px #ffce7690;filter:brightness(1.4)}}
+
+/* 좌우 정보가 중앙의 세 줄을 밀어내지 않도록 분리 */
+@media(min-width:1000px){
+ .sea .shell{width:min(98%,1700px);padding:4px 0 16px}
+ .sea .v10Arena{display:grid;grid-template-columns:minmax(216px,22fr) minmax(0,58fr) minmax(174px,20fr);align-items:start;gap:clamp(8px,1vw,18px)}
+ .sea .centerWing{grid-column:2;grid-row:1}
+ .sea .leftWing{grid-column:1;grid-row:1}
+ .sea .rightWing{grid-column:3;grid-row:1}
+ .sea .centerWing .board{display:flex;flex-direction:column;gap:10px}
+ .sea .centerWing .board>*{width:100%}
+ .sea .centerWing .market{gap:7px;grid-template-rows:auto repeat(3,auto)}
+ .sea .centerWing .market .tier{gap:7px}
+ .sea .shell .centerWing .market .tier .port{min-height:clamp(114px,calc((100dvh - 390px)/3),210px);--bar:32px}
+ .sea .shell .centerWing .market .tier .port .fare{min-height:32px;gap:3px;font-size:15px;flex-wrap:wrap;padding:2px}
+ .sea .shell .market .port .fare .orb{width:18px;height:18px}
+ .sea .centerWing .market .port .fare .amt{gap:1px}
+ .sea .shell .market .port.afford .fare b{position:absolute;right:4px;top:auto;bottom:36px;background:#075049;border-radius:50%}
+ .sea .market .port.afford .fare b span{display:none}
+ .sea .centerWing .market .tier .port .island{font-size:15px;line-height:1.2;padding:2px}
+ .sea .centerWing .market .tier .port .points,.sea .centerWing .market .tier .port .reward{font-size:15px;padding:3px 5px;gap:2px;top:4px}
+ .sea .centerWing .market .tier .port .reward>span:not(.orb){display:none}
+ .sea .centerWing .market .tier .port .statuschip{top:36px;font-size:12px}
+ .sea .centerWing .turn{padding:1px 0;min-height:42px;gap:6px;flex-wrap:wrap}
+ .sea .centerWing #advice{flex:1;font-size:14px}
+ .sea .centerWing .skyhead{min-height:32px;padding:0}
+ .sea .centerWing .skyhead span{font-size:14px}
+ .sea .centerWing .recapLink{display:none}
+ .sea .shell .leftWing .players{display:grid;grid-template-columns:1fr;gap:6px;margin:0 0 8px}
+ .sea .shell .leftWing .players .player{min-width:0;width:100%;gap:6px;flex-wrap:wrap;justify-content:space-between;padding:8px 10px 11px}
+ .sea .leftWing .players .player .pname{font-size:15px}
+ .sea .leftWing .players .player .pname small{display:block;font-size:12px}
+ .sea .leftWing .players .player .avatar{display:none}
+ .sea .leftWing .player .remain{display:block;font-size:12px}
+ .sea .leftWing .players .player .rivalLine{display:flex;flex:1 1 100%;order:3}
+ .sea .leftWing .player .rivalLine .assets{width:100%;display:flex;flex-wrap:wrap;gap:4px}
+ .sea .leftWing .rivalLine .assets span{font-size:12px}
+ .sea .leftWing .rivalLine small,.sea .leftWing .rivalLine .assets small{display:none}
+ .sea .leftWing .cargo{margin:0;padding:12px 10px}
+ .sea .leftWing .cargo .minimap{display:block;width:100%;margin:4px auto}
+ .sea .leftWing .cargo .minimap .panorama{height:clamp(74px,12vh,126px)}
+ .sea .leftWing .cargo .ledger{grid-template-columns:54px repeat(var(--colors),minmax(0,1fr));gap:6px 1px}
+ .sea .leftWing .ledger .resname{flex-direction:column}
+ .sea .leftWing .ledger .district,.sea .leftWing .ledger b{font-size:12px}
+ .sea .leftWing .ledger .district .house{display:none}
+ .sea .shell .rightWing .requests{width:100%;display:grid;grid-template-columns:1fr;margin:0;gap:6px;padding:10px}
+ .sea .shell .rightWing .requests .request{display:flex;flex-direction:row;gap:5px;padding:5px 1px 8px;min-height:52px;width:100%}
+ .sea .shell .rightWing .requests .goalname{font-size:14px}
+ .sea .shell .rightWing .requests .request .race{display:block;font-size:12px}
+ .sea .shell .rightWing .requests .request .needicons{font-size:12px}
+ .sea .shell .rightWing .requests .questname{display:flex;font-size:15px;gap:5px;justify-content:center}
+ .sea .shell .rightWing .requests>svg{display:none}
+ .sea .shell .rightWing .reserved{margin:10px 0;padding:10px}
+ .sea .rightWing .reserved .handbtn{font-size:14px;flex-wrap:wrap;gap:3px}
+ .recapList{display:block;padding:12px;border:1px solid #446583;border-radius:16px;background:#0d233ced;margin:0 0 8px;font-size:14px}
+ .requests+.recapList{margin-top:10px}
+ .recapList h2{margin-bottom:6px;font-size:16px;color:#ffdf9d}
+ .sea .centerWing .stores{margin:0;display:grid;grid-template-columns:1fr;gap:6px;padding:10px 14px}
+ .sea .centerWing .stores .bank{margin:0;gap:8px}
+ .sea .centerWing .stores .bank .bin{display:flex;align-items:center;justify-content:center;flex-direction:row;gap:6px;min-height:55px;padding:4px;flex-wrap:wrap;font-size:16px}
+ .sea .centerWing .stores .bank .bin .orb{width:31px;height:31px}
+ .sea .centerWing .stores .bankactions{margin:0}
+ .sea .centerWing .stores .tiny{display:none}
+ .sea .shell .scBar{display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:4px 12px;margin-block:3px 7px}
+ .sea .shell .scBar>div+div{margin-top:0}
+ .wide .sea .v10Arena .players .rivalLine,.wide .sea .v10Arena .recapList{display:none}
+ .wide .sea .v10Arena .market .tier .port .fare,.wide .sea .v10Arena .stores .bank .bin{font-size:18px}
+}
+@media(min-width:1000px) and (max-width:1220px){
+ .sea .centerWing .market .tier .port .fare .orb{width:14px;height:14px}
+ .sea .centerWing .market .tier .port .fare{font-size:13px}
+ .sea .shell .centerWing .market .tier .port .island{font-size:13px}
+ .sea .centerWing .market .tier .port .reward .orb{width:17px;height:17px}
+ .sea .centerWing .market .tier .port .points{font-size:13px}
+ .sea .leftWing .cargo .ledger .orb{width:19px;height:19px}
+}
+@media(min-width:1500px){
+ .sea .shell .centerWing .market .tier .port .fare{font-size:17px}
+ .sea .shell .centerWing .market .tier .port .island{font-size:17px}
+}
+@media(max-width:999px){
+ .sea .shell .players .player .rivalLine{display:none}
+ .sea .shell .players{position:static}
+ .sea .shell .turn .recapLink{min-height:38px;font-size:13px;padding:3px 6px}
+ .sea .turn:has(.recapLink) .lastCard{display:none}
+}
+@media(max-width:680px) and (min-height:501px){
+ .sea .v9Jump button.inline{min-height:41px;padding:4px 2px;flex:1 1 0;font-size:13px}
+ .sea .v9Jump button.inline[aria-pressed=true]{background:#145152;border-color:#87f8dc;color:#cbfff3}
+ .sea .shell .market .tier .port .fare{font-size:13px}
+ .sea:not(.showInfo)>.stores .cargo .ledger .power,.sea:not(.showInfo)>.stores .cargo .ledger b:nth-last-child(7){display:none}
+ .sea>.stores .cargo .ledger .district{font-size:12px}
+ .sea>.stores .cargo .pinned{display:none}
+ .sea .shell .v9Jump .inline{white-space:nowrap}
+ .sea .comparePrice .icon{flex:none}
+ .sea>.stores .cargo .ledger .district i{display:none}
+ .sea .shell .turn #advice{min-width:0}
+ .sea .comparePrice .inline{font-size:12px;min-height:38px}
+ .sea .shell .stores .bank .bin:has(.requestChip),.sea>.stores .bank .bin:has(.requestChip){flex-wrap:wrap;gap:2px}
+ .sea .requestChip{font-size:11px}
+ .sea .shell .scBar .teamTasks{margin-top:3px}
+ .sea .teamTasks .scTag{font-size:12px}
+ .sea.zoomTier:not(.showInfo) .players,.sea.zoomTier:not(.showInfo) .v9Price,.sea.zoomTier:not(.showInfo) .turn:not(:has(.tipbtn[aria-pressed=true])) #advice,.sea.zoomTier:not(.showInfo) .turn .lastCard{display:none}
+ .sea.zoomTier:not(.showInfo) .shell .requests{width:auto;min-width:0;padding:3px 8px;min-height:36px;display:flex;justify-content:center;margin:0;gap:2px}
+ .sea.zoomTier:not(.showInfo) .shell .requests .request,.sea.zoomTier:not(.showInfo) .shell .requests>svg,.sea.zoomTier:not(.showInfo) .shell .requests:before{display:none}
+ .sea.zoomTier:not(.showInfo) .shell .requests .questname{display:inline-flex;align-items:center;width:auto;font-size:13px;gap:2px;writing-mode:horizontal-tb}
+ .sea.zoomTier:not(.showInfo) .rightWing{float:right;position:relative;z-index:2}
+ .sea.zoomTier:not(.showInfo) .turn{padding:0;gap:4px;min-height:36px;justify-content:flex-start}
+ .sea.zoomTier .shell .turn strong{font-size:14px;max-width:48%;line-height:1.35;word-break:keep-all;overflow-wrap:anywhere}
+ .sea.zoomTier .shell .turn{flex-wrap:wrap}
+ .sea.zoomTier .v9Jump{clear:both}
+ .sea.zoomTier .shell .turn:has(.recapLink) strong{max-width:38%}
+ .sea.zoomTier .shell .board .market{display:block}
+ .sea.zoomTier .shell .board .market .tier:not(.chosenTier),.sea.zoomTier .shell .board .market .tier .tiername{display:none}
+ .sea.zoomTier .shell .board .market .tier.chosenTier{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .sea.zoomTier .shell .board .market .tier .port{height:clamp(100px,calc((100dvh - 431px)/2),180px);min-height:100px;--bar:27px}
+ .sea.zoomTier .shell .market .tier .port .island{display:block;padding:2px 0;font-size:14px;line-height:1.2}
+ .sea.zoomTier .shell .market .tier .port .fare{font-size:14px;gap:4px}
+ .sea.zoomTier .shell .market .tier .port .fare .amt{gap:1px}
+ .sea.zoomTier .market .port .reward>span:not(.orb),.sea.zoomTier .port .fareName{display:inline}
+ .sea.zoomTier .market .tier .port .reward{display:flex;align-items:center;gap:3px;font-size:12px;padding:2px 4px}
+ .sea.zoomTier .market .port .fare .amt:has(.fareName) .orb{display:none}
+ .sea.zoomTier .market .port .fare .amt{color:#ffe4ad}
+ .sea.zoomTier .market .port .fare .amt:has(.c0){color:#99daff}
+ .sea.zoomTier .market .port .fare .amt:has(.c1){color:#84f7bf}
+ .sea.zoomTier .market .port .fare .amt:has(.c3){color:#ffb2a1}
+ .sea.zoomTier .market .port .fare .amt:has(.c4){color:#dacaff}
+ .sea.zoomTier .shell .market .tier .port .points em{position:static}
+ .sea.zoomTier .shell .board .market .tier .port .statuschip{top:28px}
+ .sea.zoomTier .shell .market .tier .port .porttag,.sea.zoomTier .shell .market .tier .port .fresh{top:27px}
+ .sea.zoomTier:not(.showInfo) .shell .turn:has(.recapLink) .why{display:none}
+ .sea.zoomTier .turn .recapLink{min-height:36px}
+ .sea.zoomTier .v10Arena .leftWing{clear:both}
+ .sea .v9Jump{position:relative}
+ .sea .shell .turn strong{overflow-wrap:anywhere}
+ .sea:not(.zoomTier) .shell .turn{gap:5px;flex-wrap:wrap;min-height:31px}
+ .sea .shell .turn #advice{line-height:1.35}
+ .sea .scBar button{line-height:1.25}
+}
+@media(max-width:680px) and (min-height:501px) and (max-height:639px){
+ .sea.zoomTier .shell .board .market .tier .port{height:clamp(84px,calc((100dvh - 391px)/2),124px);min-height:84px;--bar:24px}
+ .sea.zoomTier .shell .market .tier .port .island{font-size:13px;padding:1px}
+ .sea.zoomTier .shell .scBar .scTool{min-height:36px}
+ .sea.zoomTier .shell .scBar{margin-block:0}
+ .sea.zoomTier .shell .market .tier .port .fare{font-size:13px}
+ .sea .v9Jump{margin-block:2px}
+ .sea.zoomTier .shell .market .tier .port:has(.statuschip,.porttag,.fresh,.outlook:not([hidden])) .island{display:none}
+}
+
+@media(min-width:1000px){
+ .sea .shell .centerWing:has(.comparePrice:not([hidden])) .market .tier .port{min-height:clamp(102px,calc((100dvh - 445px)/3),193px)}
+}
+@media(max-width:680px) and (min-height:501px){
+ .sea .v9Jump{margin:5px 0 7px}
+ .sea .v9Jump .inline{height:40px}
+ .sea .shell .turn:has(.tipbtn[aria-pressed=true]) #advice{flex:1 1 120px}
+ .sea.zoomTier:not(.showInfo) .shell .scBar.fixedRounds #clock,.sea.zoomTier:not(.showInfo) .shell .scBar.fixedRounds .clockDot{display:none}
+ .sea.zoomTier .shell .scBar .scTool{font-size:13px;min-height:38px}
+ .sea .v10Arena .rightWing{min-height:0}
+ .sea .shell .v9Jump button.inline:last-child{flex:1.4}
+ .sea .comparePrice:not([hidden]){padding:0 2px}
+ .sea .comparePrice .icon{width:38px;height:38px}
+ .sea>.stores:has(.comparePrice:not([hidden]))>.label h2{display:none}
+ .sea>.stores:has(.comparePrice:not([hidden]))>.label{justify-content:center}
+ .sea .turn strong{white-space:normal}
+}
+@media(max-width:359px) and (min-height:501px){
+ .sea.zoomTier .shell .scBar .scTool{font-size:12px;padding-inline:4px}
+ .sea.zoomTier .shell .scBar .teamTasks .scTag{font-size:12px}
+ .sea.zoomTier .shell .v9Jump{margin-block:4px}
+ .sea.zoomTier .shell .v9Jump .inline{min-height:39px}
+}
+
+.portActions [data-a="reserve"]{display:block;text-wrap:balance}
+.portActions [data-a="reserve"] span{white-space:nowrap}

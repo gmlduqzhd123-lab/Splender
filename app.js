@@ -77,6 +77,7 @@ function load(){
   try{s=raw!==null&&!shared?Voyage.validate(JSON.parse(raw)):null;}catch{invalid=true;s=null;}
 }
 function resetPrivate(){
+  clearTurn();changes.clear();zoomChoice=null;
   recentBuild.clear();lastChange=null;focusGoal=-1;tracked=-1;pending=null;swap=[];version++;cfg=null;selectedId=null;askAction=null;saveAgain=null;search=null;drill=null;
   clearNotice();
 }
@@ -206,7 +207,7 @@ const school=SchoolUI({btn,ico,orb,art,esc,gems,glory,skyline});
 const classKey='moonroute-school-8',prefsKey=classKey+'-prefs',epochKey=classKey+'-reset';
 let course=null,plain=null,form,seed8,recover=false,step8=0,clockTimer,student=0,notes=[],restore8=null,epoch='',undoText='',undoRev=-1,classWarning='';
 const demo=()=>course?.prefs.mode===4;
-let room=null,compact=false,joinVersion=9;
+let room=null,joinVersion=9;
 const sharedTable=()=>course?.prefs.mode===3&&room.open&&!me().hand.length;
 const emptyNote=()=>({tags:[],text:['','']});
 function classSupport(){
@@ -284,7 +285,7 @@ function shareClass(){
  popup('classQR','수업 QR',`<p>${school.name(form)} · ${form.same?'같은 시작판':'무작위 시작판'}</p>
    <div class="scQR" role="img" aria-label="수업 설정 QR 코드">${qr.createSvgTag({cellSize:6,margin:24,scalable:true})}</div>
    <input id="classLink" aria-label="수업 주소" readonly value="${esc(url)}">${btn('scCopy','주소 복사','primary full')}
-   <p id="copyStatus" role="status">설정만 공유해요. 타이머와 결과는 기기별로 달라요. 9.0에서 열어 주세요. ${location.protocol==='file:'?'파일로 진행하면 아래 코드를 함께 사용하세요.':''}</p><p>오프라인 수업 코드 · <strong class="scCode">9-${hash.slice(9)}</strong></p>${btn('close','설정으로 돌아가기','quiet full')}`);
+   <p id="copyStatus" role="status">설정만 공유해요. 타이머와 결과는 기기별로 달라요. 10.0에서 열어 주세요. ${location.protocol==='file:'?'파일로 진행하면 아래 코드를 함께 사용하세요.':''}</p><p>오프라인 수업 코드 · <strong class="scCode">9-${hash.slice(9)}</strong></p>${btn('close','설정으로 돌아가기','quiet full')}`);
 }
 function classTick(){
  if(!course||course.paused||s.phase==='end')return;
@@ -474,22 +475,22 @@ function home(){
   clearTimeout(timer);close();resetPrivate();screen='home';locked=false;selection=[];
   app.className='home';document.body.className='lobby';
   const resume=s&&s.phase!=='end';
-  app.innerHTML=`<div class="soundtop">${btn('tools',ico('tune',17)+(shared?'공용 기기':'수업·저장'),'toolmenu')}<button class="toolmenu" data-ys-install>📲 <span class="ys-w">앱 </span>설치</button><button class="toolmenu" data-qr aria-label="QR 코드로 접속">📱 QR</button>${titleSound()}</div>
+  app.innerHTML=`<div class="soundtop">${btn('tools',ico('tune',17)+(shared?'공용 기기':'기기·저장'),'toolmenu')}<button class="toolmenu" data-ys-install>📲 <span class="ys-w">앱 </span>설치</button><button class="toolmenu" data-qr aria-label="QR 코드로 접속">📱 QR</button>${titleSound()}</div>
   <section class="welcome">${mark}
-  <h1>달빛 항로</h1><div class="eng">하늘 왕국의 보석 · 9.0</div>
+  <h1>달빛 항로</h1><div class="eng">하늘 왕국의 보석 · 10.0</div>
   <p>보석을 모아 건물을 지어요.<br>할인을 쌓고 별을 모아 내 왕국을 완성해요!</p>
   <div class="menu">
     ${restore8?'<div class="scSaved">'+btn('scResume','수업 이어하기','secondary')+btn('scForget','기록 지우기','quiet')+'</div>':''}
     ${classWarning?'<p role="alert">'+esc(classWarning)+'</p>':''}
     ${btn(resume?'resume':'quick',ico(resume?'ship':'play',22)+(resume?'이어하기':'첫 모험 시작 · 별 8개')+ico('arrow',19),'primary big')}
     ${resume?`<small>${s.config.mode==='ai'?'AI 대전':'한 기기 대전'} · ${s.seats.length}인 · ${s.round}라운드 · 목표 ${s.config.goal}점</small>`:''}
-    ${btn('school',ico('book')+'수업 시작하기<small>함께 · 협동</small>','secondary big school')}
-    ${btn('setup',ico('users')+(resume?'새 게임 설정':'친구와 대결 · 설정')+'<small>2~4인</small>','secondary big')}
-    <div class="homehelp">${btn('scLearn','게임 배우기','quiet')}${btn('practice',ico('map',18)+'짓기 연습','quiet')}${btn('rules',ico('book',18)+'게임 방법','quiet')}</div>
+    ${btn('school',ico('book')+'수업하기<small>개설 · 참여</small>','secondary big school')}
+    ${btn('setup',ico('users')+(resume?'새 게임 · AI 또는 친구':'게임 시작 · AI 또는 친구')+'<small>2~4인</small>','secondary big')}
+    <details class="learnMenu"><summary>게임 익히기</summary><div class="homehelp">${btn('scLearn','게임 배우기','quiet')}${btn('practice',ico('map',18)+'짓기 연습','quiet')}${btn('rules',ico('book',18)+'게임 방법','quiet')}</div></details>
     ${legacy[4]&&!shared?classicLink:!s&&!shared&&Object.keys(legacy).length?btn('tools','이전 경기 백업 안내','quiet'):''}
     ${s&&s.phase==='end'?btn('result','지난 결과 보기','quiet'):''}
     ${shared?btn('switch','사용자 전환 · 경기 지우기','quiet'):''}
-  </div>${shared?'<p class="warn">공용 기기 · 새로고침하면 경기가 사라져요.</p>':''}${!storage||invalid?`<p class="warn" role="alert">${invalid?'저장 기록을 읽지 못했어요. 원본을 보존했어요. 수업·저장에서 다시 확인하세요.':'저장 공간을 사용할 수 없어 이번 창에서만 진행합니다.'}</p>`:''}
+  </div>${shared?'<p class="warn">공용 기기 · 새로고침하면 경기가 사라져요.</p>':''}${!storage||invalid?`<p class="warn" role="alert">${invalid?'저장 기록을 읽지 못했어요. 원본을 보존했어요. 기기·저장에서 다시 확인하세요.':'저장 공간을 사용할 수 없어 이번 창에서만 진행합니다.'}</p>`:''}
   </section><div class="footnote">${ico('users',16)} 2~4인 <i></i> ${ico('flag',16)} 8 · 15 · 20점 <i></i> ${ico('star',16)} AI와 혼자서도</div>
   <p class="ys-credit">© 2026 엽쌤. All rights reserved. · <a href="https://gmlduqzhd123-lab.github.io/YScode/">엽쌤의 다른 앱 보기 →</a></p>`;
   scrollTo(0,0);
@@ -518,7 +519,7 @@ function startConfig(){
   begin({mode:cfg.mode,level:cfg.level,style:cfg.style,goal:cfg.goal,limit:cfg.goal!==8,first:cfg.first,names:names.map((n,i)=>names.filter(x=>x===n).length>1?n+' · '+(i+1):n)});
 }
 function begin(config,opening=Lesson.seed()){
-  const go=()=>{recentBuild.clear();lastChange=null;focusGoal=-1;guided=wantsGuide();search=null;storeState({...Voyage.create(config,opening),opening},true)};
+  const go=()=>{clearTurn();changes.clear();recentBuild.clear();lastChange=null;focusGoal=-1;guided=wantsGuide();search=null;storeState({...Voyage.create(config,opening),opening},true)};
   if(invalid||s?.phase&&s.phase!=='end')ask('새 게임을 시작하면 이전 경기가 사라져요. 되돌릴 수 없어요.','새 게임 시작',go);
   else go();
 }
@@ -557,7 +558,7 @@ function missionStrip(p){
    const m=Voyage.missions[mid],q=Voyage.progress(p,mid),owner=Voyage.owner(s,mid,p);
    const rival=Math.max(...s.seats.filter(o=>o!==p).map(o=>Voyage.progress(o,mid).count));
    const icons=q.need.map((qty,i)=>qty?`<span class="reqbit ${qty===q.got[i]?'reached':''}">${i<5?orb(i,16):TIERS[i-5]}${qty===q.got[i]?'✓':qty-q.got[i]}</span>`:'').join('');
-   const label=owner?(owner===p?'내가 초대':esc(owner.name)+' 초대'):`나 ${q.count}/${q.total} · 상대 ${rival}/${q.total}`;
+   const label=owner?(owner===p?'내가 초대':esc(owner.name)+' 초대'):`나 ${q.count}/${q.total} · ${coop()?'동료':'상대'} ${rival}/${q.total}`;
    return `<span class="request ${owner?'done':q.left===1?'closegoal':''}">
      <span class="goalname">${portrait(mid)}<span>${m.name}</span> <b>+${m.value}</b></span>
      ${owner?'':`<span class="needicons"><span class="sr">더 지을 건물</span>${mid===7&&q.left>3?'다섯 색 · '+q.left+'색 남음':icons}</span>`}
@@ -599,7 +600,7 @@ function showPlan(){
    <div class="reqcard">${rows||'할인으로 무료 건설!'}</div>
    ${!simple()&&sum(q.need)>10?'<p>보관함에 들어가도록 할인부터 '+(sum(q.need)-10)+'개 더 모아요.</p>':''}
    ${q.pay[5]?'<p>무지개 보석 '+q.pay[5]+'개를 자동으로 써요.</p>':''}
-   <p>${q.ok?'지금 지을 수 있어요.':!simple()&&sum(q.need)>10?'할인이 쌓이면 다시 살펴보세요.':!picks.length?'창고가 비었어요. 보석 한 개를 돌려줘요.':'남은 보석 '+q.short+'개 · 이번에는 '+picks.map(i=>N[i]).join(' + ')+' 모으기를 추천해요.'}</p>
+   <p>${q.ok?'지금 지을 수 있어요.':!simple()&&sum(q.need)>10?'할인이 쌓이면 다시 살펴보세요.':!picks.length?'창고가 비었어요. 보석 한 개를 돌려줘요.':course?.prefs.hints===0?'보석 '+q.short+'개가 더 필요해요.':'남은 보석 '+q.short+'개 · 이번에는 '+picks.map(i=>N[i]).join(' + ')+' 모으기를 추천해요.'}</p>
    <div class="actions">${btn('unpin','표시 끄기','soft')}${btn('details','건물 보기','primary')}</div>`);
 }
 function takeLabel(){
@@ -795,16 +796,16 @@ function card(id,p){
  if(id<0)return '<div class="emptydock">빈 자리</div>';
  const c=C[id],q=quote(p,id),rivals=!simple()&&contenders(p,id).length;
  const bonus=simple()?0:resultOf(p,id).bonus;
- const fresh=lastChange?.next===id;
+ const fresh=[...changes.values()].some(e=>e.next===id);
  const related=focusGoal>=0&&Voyage.progress({...p,route:[...p.route,id]},focusGoal).count>Voyage.progress(p,focusGoal).count;
- const tag=p.hand.includes(id)?'내 찜':p.target===id?'표시 중':rivals?ico('eye',14)+'<span class="sr">상대도 지을 수 있어요</span>':'';
+ const tag=p.hand.includes(id)?'내 찜':p.target===id?'표시 중':rivals?ico('eye',14)+'<span class="sr">'+(coop()?'동료':'상대')+'도 지을 수 있어요</span>':'';
  const reduced=recentBuild.get(s.seats.indexOf(p))?.affected.includes(id);
  const missing=q.missing.findIndex(Boolean),free=!sum(q.need);
  const badge=q.short===1?(q.pay[5]?'':orb(missing,15))+' 1개 부족':'';
- const cost=free?'보석 없이':amounts(q.need);
+ const cost=free?'보석 없이':q.need.map((n,i)=>n?'<span class="amt">'+orb(i,21)+'<span class="fareName">'+N[i]+'</span>'+n+'</span>':'').join('');
  return btn('card:'+id,`${art(id)}
    <span class="points">${ico('star',15)}${pts(id)}<span class="sr">점</span>${bonus?'<em>+'+bonus+'<span class="sr"> 보너스</span></em>':''}</span>
-   <span class="reward">${orb(c.bonus,21)}<span>할인</span></span>
+   <span class="reward">${orb(c.bonus,21)}<span><span class="fareName">${N[c.bonus]} </span>할인</span></span>
    ${tag?'<span class="porttag">'+tag+'</span>':''}
    ${fresh?'<span class="fresh">새 카드</span>':''}
    ${badge?'<span class="statuschip">'+badge+'</span>':''}
@@ -826,7 +827,7 @@ function players(){
  return s.seats.map((o,i)=>{
    const v=totalOf(o).total,left=Math.max(0,targetScore()-v);
    return btn('view:'+i,`<span class="avatar a${i}">${ico(o.bot?'ship':'flag',17)}</span>
-    <span class="pname">${esc(o.name)}${o.bot?' · AI':''}<small>${getsAid(i)?'응원 보석 · '+N[Voyage.aidColor(s,i)]+' 1개':'건물 '+o.route.length+'채'+(o.hand.length?' · 찜 '+o.hand.length+'장':'')}</small></span>
+    <span class="pname">${esc(o.name)}${o.bot?' · AI':''}<small>${getsAid(i)?'응원 보석 · '+N[Voyage.aidColor(s,i)]+' 1개':coop()&&!o.route.length?'첫 건물 준비 중':'건물 '+o.route.length+'채'+(o.hand.length?' · 찜 '+o.hand.length+'장':'')}</small></span>
     <b>${ico('star',15)}${v}<span class="sr">점, 왕국 보기</span><em class="remain">${pointRace()?left?left+'개 더':'달성!':o.route.length+'채'}</em></b>
     ${rivalLine(o,i)}<span class="meter"><i style="width:${Math.min(100,100*v/targetScore())}%"></i></span>`,
     'player '+(pointRace()&&left<=3?'near ':'')+(i===s.turn?'active':''));
@@ -842,9 +843,12 @@ function hand(){
   <div class="choices">${TIERS.map((name,i)=>btn('blind:'+i,name+' 찜','pick',p.hand.length===2||!s.decks[i].length||lastRound()?'disabled':'')).join('')}</div>`:''}
   ${btn('close','게임판으로','secondary full')}`);
 }
+function publicMove(text){
+ return text.replace(/ · \+0점$/,'');
+}
 function advice(last){
  if(!me().bot&&me().lost)return (last?s.seats[last.who].name+' · '+last.text+' · ':'')+'표시한 카드는 더 이상 없어요.';
- if(last)return s.seats[last.who].name+' · '+last.text;
+ if(last)return s.seats[last.who].name+' · '+publicMove(last.text);
  return me().bot?'잠시 기다려 주세요.':'아래는 가격, 위는 별과 할인!';
 }
 function buildingNote(p){
@@ -859,6 +863,8 @@ function rememberBuild(prev,next){
  const who=prev.turn,p=next.seats[who],old=prev.seats[who];
  const slot=prev.market.findIndex((id,i)=>id!==next.market[i]);
  lastChange=slot<0?null:{id:prev.market[slot],next:next.market[slot],who};
+ changes.delete(who);
+ if(lastChange)changes.set(who,{...lastChange,round:prev.round});
  const previous=recentBuild.get(who);
  recentBuild.delete(who);
  if(p.route.length===old.route.length)return;
@@ -905,6 +911,7 @@ function tip(stage){
  }
  const selector=p.hand.includes(id)?'[data-a="hand"]':'[data-a="card:'+id+'"]';
  app.querySelectorAll(selector).forEach(el=>el.classList.add('suggested'));
+ if(app.classList.contains('zoomTier')&&v.market.includes(id)){tierIndex=C[id].tier;arrangeMarket();}
  if(pick.kind==='take')for(const i of pick.picks)app.querySelector('[data-a="pick:'+i+'"]').classList.add('suggested');
  if(pick.kind==='hold')return C[id].name+' 나만 짓게 찜하기';
  if(pick.kind==='buy')return (p.hand.includes(id)?'찜한 건물에서 ':'')+C[id].name+' 짓기 · '+(resultOf(p,id).delta?'별 +'+resultOf(p,id).delta:N[C[id].bonus]+' 할인');
@@ -930,20 +937,135 @@ function coach(){
  if(p.route.length===1)$('advice').textContent='이번에는 직접 골라요. 카드 아래 보석을 살펴봐요.';
  else if(p.route.length>=2)$('advice').textContent='별 '+Math.max(0,s.config.goal-totalOf(p).total)+'개 더 모으면 목표 달성!';
 }
-function animateTurn(){
- if(speed===2||!lastChange||!Element.prototype.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
- const {next,id,who}=lastChange;
- const from=app.querySelector('.market [data-a="card:'+next+'"]');
- const to=s.seats[who]===own()&&app.querySelector('.minimap')?.getBoundingClientRect().top<innerHeight?app.querySelector('.minimap'):app.querySelector('[data-a="view:'+who+'"]');
- if(!from||!to)return;
- const a=from.getBoundingClientRect(),z=to.getBoundingClientRect();
- const piece=document.createElement('div');
- piece.className='flight';piece.setAttribute('aria-hidden','true');piece.innerHTML=art(id);
- app.append(piece);
- const xy=(rect,scale)=>`translate(${rect.x+rect.width/2-32}px,${rect.y+rect.height/2-22}px) scale(${scale})`;
- const anim=piece.animate([{transform:xy(a,1),opacity:1},{transform:xy(z,.5),opacity:0}],{duration:speed?175:510,easing:'ease-out'});
- anim.onfinish=()=>piece.remove();
+// 현재 차례에만 쓰는 비교용 카드와 공개 시장의 변동. 개인 찜 내역은 따로 옮기지 않는다.
+let compareId=-1,tierIndex=0,zoomChoice=null,showBoardInfo=false;
+const changes=new Map();
+const coop=()=>course?.prefs.mode===3;
+const desktop=matchMedia('(min-width:1000px)');
+const smallBoard=matchMedia('(max-width:680px) and (min-height:501px) and (max-height:779px)');
+function clearTurn(){
+ compareId=-1;tierIndex=0;showBoardInfo=false;
 }
+function pastMoves(){
+ const who=s.seats.indexOf(own()),at=s.log.findIndex(e=>e.who===who);
+ return s.log.slice(0,at<0?s.seats.length-1:at).reverse();
+}
+function recapRows(){
+ const rows=pastMoves().map(e=>{
+   const added=changes.get(e.who);
+   const fresh=added&&added.round===e.round&&added.next>=0&&s.market.includes(added.next);
+   return `<div class="moveRow"><b>${esc(s.seats[e.who].name)}</b><span>${esc(publicMove(e.text))}</span>${fresh?'<small>새 카드 · '+C[added.next].name+'</small>':''}</div>`;
+ });
+ return (own().lost?'<p class="warn">표시해 둔 카드가 시장에서 사라졌어요.</p>':'')+(rows.join('')||'<p>아직 앞선 행동이 없어요.</p>');
+}
+function showRecap(){
+ popup('recap','내 지난 차례 이후',recapRows()+btn('log','전체 기록 보기','secondary full'));
+}
+function arrangeMarket(){
+ if(screen!=='board')return;
+ const zoom=docked.matches&&(zoomChoice??smallBoard.matches);
+ app.classList.toggle('zoomTier',zoom);
+ app.classList.toggle('showInfo',showBoardInfo);
+ const info=app.querySelector('[data-a="info"]');
+ info.setAttribute('aria-expanded',String(showBoardInfo));
+ info.textContent=showBoardInfo?'접기':zoom?'판 정보':'합계';
+ info.setAttribute('aria-label',showBoardInfo?'상세 정보 접기':zoom?'선장과 방문객 정보 펼치기':'보석과 할인 합계 펼치기');
+ const zoomButton=app.querySelector('[data-a="zoomTier"]');
+ zoomButton.textContent=zoom?'전체':'확대';
+ zoomButton.setAttribute('aria-pressed',String(zoom));
+ TIERS.forEach((name,i)=>{
+   app.querySelector('.tier'+i).classList.toggle('chosenTier',i===tierIndex);
+   const button=app.querySelector('[data-a="tier:'+i+'"]');
+   button.setAttribute('aria-label',name+(zoom?' 카드 보기':' 단계로 이동'));
+   if(zoom)button.setAttribute('aria-pressed',String(i===tierIndex));else button.removeAttribute('aria-pressed');
+ });
+}
+function comparePrice(){
+ const p=own(),id=compareId>=0?compareId:p.target;
+ const el=app.querySelector('.comparePrice');
+ if(!el||me().bot)return;
+ el.toggleAttribute('hidden',id<0);
+ app.querySelectorAll('.market .port').forEach(card=>card.classList.toggle('checking',card.getAttribute('data-a')==='card:'+id));
+ if(id<0)return;
+ const after=selection.length?Voyage.afterTake(s,p,selection):p;
+ const q=quote(after,id),ok=quote(p,id).ok;
+ const missing=q.missing.map((n,i)=>n?N[i]+n:'').filter(Boolean).join(' ');
+ const text=ok?'지금 지을 수 있어요':lastRound()?'마지막 차례 · 다음 건설 기회 없음':
+   Voyage.overflow(s,p,selection)?'반납할 보석에 따라 달라져요':
+   !q.ok?(q.pay[5]?q.short+'개 더 필요':missing+' 더 필요'):
+   !Voyage.collection(s,selection).done?'가격 충족 · 선택 마치기':p.hand.includes(id)?'받으면 다음 차례에 건설 가능':'받은 뒤 다음 차례에 남아 있으면 가능';
+ el.innerHTML=btn('card:'+id,C[id].name+' · '+text,'inline')+
+   (compareId>=0?iconBtn('uncompare','비교 닫기','x'):btn('target','표시 관리','inline'));
+ keepPrices();
+}
+// 보석 비교 상자나 미션이 생겨도 선택한 가격이 하단 조작부 뒤로 들어가지 않게 한다.
+function keepPrices(){
+ if(!docked.matches||screen!=='board'||showBoardInfo)return;
+ const shell=app.querySelector('.shell'),bank=app.querySelector(':scope>.stores');
+ if(!shell||!bank)return;
+ const target=app.querySelector('.market .checking');
+ const row=app.classList.contains('zoomTier')?app.querySelector('.chosenTier'):null;
+ const market=app.querySelector('.market');
+ const rect=market.getBoundingClientRect(),bottom=bank.getBoundingClientRect().top;
+ const focus=row||(rect.height<bottom-95?market:target);
+ if(!focus||!focus.clientWidth)return;
+ const delta=focus.getBoundingClientRect().bottom-bottom+4;
+ if(delta>0&&delta<bottom-50)shell.scrollTop+=Math.ceil(delta);
+}
+function requestChip(index){
+ if(!coop())return '';
+ const readers=room.wants.map((v,i)=>v===index?i+1:0).filter(Boolean);
+ return readers.length?'<small class="requestChip">'+readers.join('·')+'번 요청</small>':'';
+}
+function flight(from,to,markup){
+ if(!from||!to||!from.width||!to.width||speed===2||!Element.prototype.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const token=document.createElement('div');
+ token.className='flight';token.setAttribute('aria-hidden','true');token.innerHTML=markup;app.append(token);
+ const at=(r,n)=>'translate('+(r.x+r.width/2-32)+'px,'+(r.y+r.height/2-22)+'px) scale('+n+')';
+ const animation=token.animate([{transform:at(from,1),opacity:1},{transform:at(to,.65),opacity:.15}],{duration:speed?175:480,easing:'ease-out'});
+ animation.onfinish=()=>token.remove();
+}
+// 저장이 확정된 뒤 교대 화면으로 넘어갈 때도 직전 공개 행동만 보여 준다.
+function actionOrigin(prev,next){
+ const now=next.seats[prev.turn],old=prev.seats[prev.turn];
+ const built=now.route.length>old.route.length;
+ const start=app.querySelector(built?'.market [data-a="card:'+now.route.at(-1)+'"]':'.bank');
+ return start?.getBoundingClientRect();
+}
+function receipt(prev,next,origin){
+ const i=prev.turn,p=next.seats[i],old=prev.seats[i],build=recentBuild.get(i);
+ const gained=p.stock.map((n,j)=>Math.max(0,n-old.stock[j]));
+ let line=build?(build.free?'무료 건설 · ':'')+C[build.id].name+' · '+N[build.color]+' 할인 +1'+(build.delta?' · ★ +'+build.delta:''):next.log[0].text;
+ if(build&&p.prizes.length>old.prizes.length)line+=' · '+Voyage.missions[p.prizes.at(-1)].name+' 초대!';
+ const panel=app.querySelector('.cover');
+ if(screen==='shield'&&panel){
+   const note=document.createElement('div');note.className='receipt';
+   note.innerHTML='<b>'+esc(p.name)+' · '+esc(line)+'</b>'+(build?skyline(p,'receipt'):'');
+   panel.querySelector('h1').before(note);
+   const end=note.getBoundingClientRect();
+   if(build)flight(origin,end,art(build.id));
+   else if(gained.some(Boolean))flight(origin,end,gained.map((n,j)=>n?orb(j,22):'').join(''));
+ }
+ if(screen==='board'){
+   const mine=p===own();
+   const player=app.querySelector('[data-a="view:'+i+'"]');
+   const target=mine?app.querySelector('.cargo [data-a^="view"]'):player;
+   gained.forEach((n,j)=>{
+     if(!n)return;
+     const from=app.querySelector('[data-a="pick:'+j+'"]')||app.querySelector('.bank');
+     const end=mine?app.querySelectorAll('.ledger .resname')[j]:player;
+     flight(from?.getBoundingClientRect(),end?.getBoundingClientRect(),orb(j,30)+(n>1?' ×'+n:''));
+   });
+   if(build){
+     const el=app.querySelector('.market [data-a="card:'+lastChange?.next+'"]');
+     flight((el?.clientWidth?el:app.querySelector('.market'))?.getBoundingClientRect(),target?.getBoundingClientRect(),art(build.id));
+     if(mine)app.querySelectorAll('.ledger .district')[build.color]?.classList.add('earnedNow');
+   }
+   if(build||p.prizes.length>old.prizes.length)announce(p.name+' · '+line);
+ }
+}
+
+
 function motion(prev,next){
  if(speed===2||!Element.prototype.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const pulse=(el,frames)=>el?.animate(frames,{duration:speed?160:430,easing:'ease-out'});
@@ -960,7 +1082,7 @@ function motion(prev,next){
  }
  if(lastChange)pulse(app.querySelector('.market [data-a="card:'+lastChange.next+'"]'),[{opacity:.2,transform:'translateY(-10px) rotate(-2deg)'},{opacity:1,transform:'none'}]);
  if(p.prizes.length>prev.seats[who].prizes.length)pulse(app.querySelector('.requests'),[{filter:'brightness(1.65)'},{filter:'none'}]);
- animateTurn();
+
 }
 function menu(){
  popup('menu','게임 메뉴',`<h3>진행 속도</h3><div class="choices">${['보통','빠르게','연출 끄기'].map((name,i)=>btn('speed:'+i,name,'pick '+(i===speed?'chosen':''),'aria-pressed="'+(i===speed)+'"')).join('')}</div>${btn('log',ico('log')+'게임 기록','secondary full')}${btn('sound',ico('on')+'소리 설정','secondary full')}${btn('rules','게임 방법','secondary full')}${btn('exit','홈으로','quiet full')}`);
@@ -971,22 +1093,36 @@ function placeBank(){
  const bank=app.querySelector('.stores'),aside=app.querySelector('aside');
  if(!bank||!aside)return;
  const cargo=app.querySelector('.cargo'),map=app.querySelector('.minimap');
- // 휴대폰과 키보드에서 화면 순서와 탐색 순서를 일치시킨다.
+ // 화면이 바뀔 때 기존 요소를 이동해 보석 선택과 미확정 입력을 유지한다.
  const market=app.querySelector('.market'),link=app.querySelector('.challengeLink');
  if(docked.matches&&tracked<0)app.querySelector('.tools').before(link);
  else market.querySelector('.skyhead').prepend(link);
  for(const t of docked.matches?[0,1,2]:[2,1,0])market.append(market.querySelector('.tier'+t));
- if(docked.matches){
+ const reserved=app.querySelector('.reserved');
+ if(desktop.matches){
+   app.querySelector('.leftWing').append(cargo);
+   cargo.querySelector('.ledger').before(map);
+   if(reserved)app.querySelector('.rightWing').append(reserved);
+   aside.prepend(bank);
+ }else if(docked.matches){
+   if(reserved)aside.append(reserved);
    app.append(bank);
    bank.prepend(cargo);
    app.querySelector('.board').append(map);
  }else{
+   if(reserved)aside.append(reserved);
    aside.prepend(bank);
    bank.after(cargo);
    cargo.querySelector('.ledger').before(map);
  }
 }
-docked.addEventListener('change',placeBank);
+function adaptBoard(){
+ if(screen!=='board')return;
+ const focus=document.activeElement;
+ placeBank();arrangeMarket();keepPrices();
+ if(focus instanceof HTMLElement&&app.contains(focus)&&focus.clientWidth)focus.focus({preventScroll:true});
+}
+for(const query of [docked,desktop,smallBoard])query.addEventListener('change',adaptBoard);
 function priceStory(p,owner){
  const build=recentBuild.get(owner);
  if(!build)return '';
@@ -1020,17 +1156,20 @@ function board(reset=false){
     ${iconBtn('rules','게임 방법','book')}</span></header>
    ${course?school.bar(s,course,false,room):''}
    ${course&&undoText&&s.rev<=undoRev?'<p class="scCompare">앞서 한 선택 · '+esc(undoText)+'<br>'+(s.rev===undoRev?'다시 한 선택 · '+esc(last.text):'다른 행동을 해 보고 비교해요.')+'</p>':''}
-   <div class="players n${s.seats.length}">${players()}</div>
-   ${missionStrip(p)}
-   ${s.last>=0?`<div class="finalcall" role="status">${ico('flag',16)} ${esc(s.seats[s.last].name)} 목표 도달! 마지막 라운드 · ${s.seats.length-s.rev%s.seats.length}명 남음</div>`:''}
+   <div class="v10Arena">
+   <div class="leftWing"><div class="players n${s.seats.length}">${players()}</div></div>
+   <div class="rightWing">${missionStrip(p)}<div class="recapList"><h2>지난 차례 이후</h2>${recapRows()}</div></div>
+   <div class="centerWing">
+   ${s.last>=0?`<div class="finalcall" role="status">${ico('flag',16)} ${esc(s.seats[s.last].name)} 목표 도달! 마지막 라운드 · ${s.seats.length-s.rev%s.seats.length}명 남음</div>`:course&&lastRound()?'<div class="finalcall" role="status">이번 라운드로 마쳐요 · '+(s.seats.length-s.rev%s.seats.length)+'명 남음</div>':''}
    <div class="turn" role="status"><strong>${esc(current.name)}${ai?' AI가 고르는 중…':'의 차례'}</strong>
+   ${last&&!ai?btn('recap','변화 '+pastMoves().length,'recapLink','aria-label="내 지난 차례 이후 행동 '+pastMoves().length+'건"'):''}
    ${lastId!=null?btn('recent:'+lastId,art(lastId,'token'),'lastCard','aria-label="직전 행동 보기"'):''}<span id="advice">${esc(advice(last))}</span>
    ${last?.reason?btn('explain','AI 설명','why','aria-label="AI 행동 이유 보기"'):''}
    ${btn('tip',ico('sun',16)+'힌트','tipbtn',course?.prefs.hints===0?'hidden disabled':ai?'disabled':'aria-pressed="false"')}</div>
    ${simple()&&guided&&!ai&&!p.route.length?`<div class="coach"><span>${s.market.some(id=>id>=0&&quote(p,id).ok)?'② 초록 체크가 있는 건물을 지어요.':'① 보석 2개 모으기 → ② 가격이 맞으면 짓기'}</span>${btn('hide','건너뛰기','inline')}</div>`:''}
    ${!ai?priceStory(p,owner):''}
    <nav class="v9Jump" aria-label="건물 단계 이동">${TIERS.map((t,j)=>btn('tier:'+j,t,'inline')).join('')}
-   ${btn('compact',compact?'보유량 펼치기':'보유량 접기','inline','aria-expanded="'+!compact+'"')}</nav>
+   ${btn('zoomTier','확대','inline')}${btn('info','판 정보','inline')}</nav>
    <div class="board">
     <section class="market" aria-label="지을 건물">
       <div class="label skyhead">${btn('challenges:'+owner,quest?quest.name+' '+quest.value+'/'+quest.limit:'도전','challengeLink',ai?'disabled':'')}<span class="${growth?'growth':''}">${growth||(quest?'한 차례에 한 행동':'한 차례에 하나만 · 모으기 / 짓기'+(simple()?'':' / 찜하기'))}</span></div>
@@ -1038,8 +1177,9 @@ function board(reset=false){
     </section>
     <aside>
      <section class="box stores">
+       <div class="comparePrice" role="status" hidden></div>
        <div class="label"><h2>보석 가져오기</h2><span id="picktext" role="status">${Voyage.collection(s,[]).message}</span></div>
-       <div class="bank">${s.supply.map((n,i)=>btn('pick:'+i,`${orb(i,43)}<span>${N[i]} <b>${n}</b></span><i></i>`,'bin','aria-pressed="false" '+(ai||!n?'disabled':''))).join('')}</div>
+       <div class="bank">${s.supply.map((n,i)=>btn('pick:'+i,`${orb(i,43)}<span>${N[i]} <b>${n}</b></span><i></i>${requestChip(i)}`,'bin','aria-pressed="false" '+(ai||!n?'disabled':''))).join('')}</div>
        <div class="bankactions"><div id="picks"></div>${btn('cancel','취소','soft','disabled')}${btn('collect',sum(s.supply)?'가져오기':'창고 다시 열기','primary',ai||sum(s.supply)?'disabled':'')}</div>
        <p class="tiny">${simple()?'같은 색을 두 번 골라도 돼요.':'같은 색 2개는 4개 이상 남았을 때만 가능해요.'}</p>
      </section>
@@ -1057,13 +1197,14 @@ function board(reset=false){
      </section>`}
     </aside>
    </div>
+   </div></div>
    ${course?'<p class="tiny">'+(classWarning||(recover?'이 탭에서 2시간 이내 복구 가능':'새로고침하면 수업이 사라져요.'))+'</p>':shared||!storage?'<p class="tiny">이 창에서만 진행 중 · 새로고침하면 사라져요.</p>':''}
  </div>`;
- placeBank();
- app.classList.toggle('compact',compact);
+ placeBank();arrangeMarket();comparePrice();
+
  app.querySelector('.shell').scrollTop=oldTop;
  if(last?.text.includes('달성'))app.querySelector('.requests')?.classList.add('celebrate');
- if(reset)scrollTo(0,0);
+ if(reset){scrollTo(0,0);keepPrices();}
  if(!ai){
    const turn=/** @type {HTMLElement} */(app.querySelector('.turn'));
    coach();
@@ -1084,7 +1225,7 @@ function drawSelection(){
  collect.disabled=!status.done&&!!sum(s.supply);cancel.disabled=!count;
  $('picks').innerHTML=selection.map((i,k)=>btn('remove:'+k,orb(i,19)+ico('x',13),'removegem',`aria-label="${N[i]} 보석 한 개 빼기"`)).join('');
  collect.textContent=!sum(s.supply)?'창고 다시 열기':status.done?takeLabel():count?(simple()?'하나 더 골라요':'보석 '+count+'개 선택'):'가져오기';
- updateOutlook(status);
+ updateOutlook(status);comparePrice();
  $('picktext').textContent=status.message;
 }
 function choose(i){
@@ -1103,7 +1244,7 @@ function updateOutlook(status){
  const p=me(),future=status.done?Voyage.afterTake(s,p,selection):null;
  app.querySelectorAll('.market .port').forEach(el=>{
    const id=Number(el.getAttribute('data-a').split(':')[1]);
-   const ready=future&&!quote(p,id).ok&&quote(future,id).ok;
+   const ready=future&&!lastRound()&&!Voyage.overflow(s,p,selection)&&!quote(p,id).ok&&quote(future,id).ok;
    el.classList.toggle('upcoming',Boolean(ready));
    el.querySelector('.outlook').toggleAttribute('hidden',!ready);
  });
@@ -1113,7 +1254,7 @@ function costRows(id,need,current=false){
  const row=(title,amount)=>`<tr><th scope="row">${title}</th>${colors.map(i=>'<td>'+amount(i)+'</td>').join('')}</tr>`;
  return `<table class="costRows" aria-label="건물 할인 계산"><thead><tr><th scope="col">보석</th>${colors.map(i=>`<th scope="col">${orb(i,18)} ${N[i]}</th>`).join('')}</tr></thead>
  <tbody>${row('원래 가격',i=>original[i])}${row('내 건물 할인',i=>need[i]===original[i]?'0':'−'+(original[i]-need[i]))}${row('할인 후',i=>need[i])+
- (!current||simple()?'':row('내 보석',i=>me().stock[i])+row('무지개 전 부족',i=>Math.max(0,need[i]-me().stock[i])))}</tbody></table>`;
+ (!current?'':row('내 보석',i=>me().stock[i])+row(me().stock[5]?'무지개 전 부족':'부족한 수',i=>Math.max(0,need[i]-me().stock[i])))}</tbody></table>`;
 }
 function gainLine(id,awards){
  return ['건물 '+pts(id),...awards.map(i=>Voyage.missions[i].name+' '+Voyage.missions[i].value)].join(' + ')+' = '+(pts(id)+sum(awards.map(i=>Voyage.missions[i].value)))+'점';
@@ -1135,26 +1276,27 @@ function openPort(id,keepSwap=false){
    !q.ok&&selection.length?(Voyage.overflow(s,p,selection)?'자동 반납 기준이에요. 돌려줄 보석에 따라 달라져요.':inHand?'찜한 건물은 다음 차례에도 남아요.':'다른 선장이 먼저 가져갈 수 있어요.'):
    q.ok?'':simple()?'한 번에 보석 2개씩 모아요.':'서로 다른 색 3개 또는 4개 이상 남은 같은 색 2개를 모아요.';
  const keep=!simple()&&!inHand;
- const choices=q.ok?btn('buy',(free?'보석 없이 짓기':'건물 짓기')+(t.delta?' · ★ +'+t.delta:' · 할인 얻기')+(pointRace()&&t.total>=targetScore()?' · 목표 달성':''),'primary'):
-   done?btn('receive',takeLabel(),'primary'):btn('toBank','보석 고르러 가기','primary');
- const reserve=keep?btn('reserve','나만 짓게 찜하기','soft',p.hand.length===2?'disabled':''):'';
+ const choices=q.ok?btn('buy',(free?'보석 없이 짓기':'건물 짓기')+(t.delta?' · ★ +'+t.delta:' · 할인 얻기')+(pointRace()&&t.total>=targetScore()?' · 목표 달성':'')+' · 차례 끝','primary'):
+   done?btn('receive',takeLabel(),'primary'):btn('toBank','이 카드 보며 보석 고르기','primary');
+ const reserve=keep?btn('reserve','나만 짓게 찜하기 <span>· 차례 끝</span>','soft',p.hand.length===2?'disabled':''):'';
  const affected=s.market.filter(k=>k>=0&&k!==id&&quote(p,k).need[c.bonus]>0);
  popup('port',c.name,`
   <div class="portScroll" tabindex="0">
   <div class="example">${art(id,'mini')}<div><b>${TIERS[c.tier]} 건물 · ${ico('star',16)} ${pts(id)}점</b>
   <p>${orb(c.bonus,19)} ${pts(id)?'별을 얻고 ':''}앞으로 ${N[c.bonus]} 보석을 1개씩 아껴요.</p></div></div>
-  <div class="forecast"><div><b>${t.delta?'지으면 별 +'+t.delta:'별 대신 할인 받기'}</b><strong>${t.total-t.delta}점 → ${t.total}점</strong></div>
+  <div class="forecast"><div><b>${t.delta?'지으면 별 +'+t.delta:'앞으로 매번 절약'}</b><strong>${t.delta?(t.total-t.delta)+'점 → '+t.total+'점':N[c.bonus]+' 할인 +1'}</strong></div>
    ${t.bonus?'<span>'+gainLine(id,t.prizes)+'</span>':''}</div>
-  ${affected.length?`<div class="v9Link"><b>${orb(c.bonus,18)} 할인으로 바뀌는 가격</b>${affected.slice(0,2).map(k=>{const n=sum(quote(p,k).need);return '<span>'+C[k].name+' · '+n+'개 → '+(n-1)+'개</span>';}).join('')}</div>`:''}
-  ${course?school.visual(id,q,s.config.goal):q.saved||!simple()?costRows(id,q.need,true):'<p>원래 가격 '+gems(costOf(id))+'</p>'}
   <div class="bill" role="status">${summary}</div>${payWild}
+  ${costRows(id,q.need,true)}
+  ${!q.ok||p.target===id?btn('pin',ico('flag',16)+(p.target===id?'표시 끄기':'표시해 두기')+' · 내 차례 유지','pinbtn inline'):''}
+  ${course?'<details class="tokens"><summary>보석 그림으로 보기</summary>'+school.visual(id,q,s.config.goal)+'</details>':''}
+  ${affected.length?`<div class="v9Link"><b>${orb(c.bonus,18)} 할인으로 바뀌는 가격</b>${affected.slice(0,2).map(k=>{const n=sum(quote(p,k).need);return '<span>'+C[k].name+' · '+n+'개 → '+(n-1)+'개</span>';}).join('')}</div>`:''}
   ${t.options.length>1?'<p>여러 손님 중 한 명을 고를 수 있어요. 위 점수는 가장 높은 경우예요.</p>':''}
   ${q.ok&&(swap.length||p.stock[5]>q.pay[5]&&sum(q.need)>q.pay[5])?`<div class="savegem"><b>무지개로 대신 내고 아낄 색</b>
    <div>${q.pay.slice(0,5).map((n,i)=>n?btn('swap:'+i,orb(i,20)+N[i],'soft',q.pay[5]===p.stock[5]?'disabled':''):'').join('')}
    ${swap.length?btn('resetSwap','자동으로','soft'):''}</div></div>`:''}
   ${warning?'<p>'+warning+'</p>':''}
-  ${!q.ok||p.target===id?btn('pin',ico('flag',16)+(p.target===id?'표시 끄기':'기억해 두기')+' · 내 차례 유지','pinbtn inline'):''}
-  ${!simple()&&rivals.length?'<p class="rival">'+ico('eye',18)+' 지금 지을 수 있는 상대 · '+rivals.map(x=>esc(x.name)+' ('+resultOf(x,id).total+'점'+(pointRace()&&resultOf(x,id).total>=targetScore()?' · 목표 도달':'')+')').join(', ')+'</p>':''}
+  ${!simple()&&rivals.length?'<p class="rival">'+ico('eye',18)+' 지금 지을 수 있는 '+(coop()?'동료':'상대')+' · '+rivals.map(x=>esc(x.name)+' ('+resultOf(x,id).total+'점'+(pointRace()&&resultOf(x,id).total>=targetScore()?' · 목표 도달':'')+')').join(', ')+'</p>':''}
   </div><div class="portActions">
    ${keep?'<p>'+(p.hand.length===2?'이미 두 장을 찜했어요.':lastRound()?'마지막 차례에 찜하면 지을 기회가 없어요.':'찜하면 차례가 끝나고 나중에 나만 지을 수 있어요. '+(gift?'무지개 보석 +1':'보석이 없거나 가방이 가득 차서 찜만 가능해요.'))+'</p>':''}
    <div>${choices}${reserve}</div>
@@ -1163,7 +1305,7 @@ function openPort(id,keepSwap=false){
 }
 function shield(){
  clearTimeout(timer);close();selection=[];screen='shield';app.className='veil';document.body.className='atsea';
- app.innerHTML=`<section class="cover">${mark}<p>${course?'<span id="classRound">'+school.short(s,course)+'</span> · '+school.goal(course.prefs):(s.last>=0?'마지막 라운드':s.round+'라운드')+' · 목표 '+s.config.goal+'점'}</p><h1>${esc(me().name)}</h1>
+ app.innerHTML=`<section class="cover">${mark}<p>${course?'<span id="classRound">'+school.short(s,course)+'</span>'+(course.prefs.end==='rounds'?'':' · '+school.goal(course.prefs)):(s.last>=0?'마지막 라운드':s.round+'라운드')+' · 목표 '+s.config.goal+'점'}</p><h1>${esc(me().name)}</h1>
  <p>차례예요. 기기를 넘겨주세요.</p>${getsAid(s.turn)?`<p>후순위 응원 보석으로 ${orb(Voyage.aidColor(s,s.turn),22)} ${N[Voyage.aidColor(s,s.turn)]} 1개를 받았어요.</p>`:''}${course?school.bar(s,course,true,room)+(classWarning?'<p role="alert">'+esc(classWarning)+'</p>':''):''}${btn('unlock',ico('eye')+'내 차례 시작','primary full')}${room?.joined?'':btn('exit','홈으로','quiet')}</section>`;
  scrollTo(0,0);clearNotice();
 }
@@ -1178,13 +1320,13 @@ function result(){
  <p>${goalTitle()} · 모두 ${s.round}번씩 행동했어요.<br>${winners.length>1?'함께 최고 점수를 얻었어요!':sorted[0].total===sorted[1].total?'같은 점수에서 더 적은 건물로 이겼어요.':sorted[0].i!==s.last?'마지막 기회에 역전했어요!':'가장 높은 점수를 얻었어요!'}</p>
  <div class="scores${simple()?' basic':''}"><div><span>선장</span><span>건물 수</span>${simple()?'':'<span>건물 점수</span><span>보너스</span>'}<span>총점</span></div>
  ${sorted.map(v=>btn('view:'+v.i,`<span>${esc(v.name)}</span><span>${v.count}채</span>${simple()?'':`<span>${v.ports}</span><span>${v.bonus}</span>`}<b>${v.total}</b>`,v.won?'win':'')).join('')}</div>
+ <div class="recap">${skyline(s.seats[hero],'end')}${glory(s.seats[hero])}</div>
+ <div class="finishActions">${s.opening!=null?btn('sameBoard','같은 판 재도전','primary'):btn('again','같은 설정으로 한 판 더','primary')}${btn('home','홈으로','secondary')}</div>
  <p class="lastplay">마지막 행동 · ${esc(s.seats[s.log[0].who].name)} · ${esc(s.log[0].text)}</p>
  ${school.ending(s)}
- ${s.opening!=null?btn('sameBoard','같은 판 · 다른 전략으로 재도전','secondary full'):''}
- <div class="recap">${skyline(s.seats[hero],'end')}${glory(s.seats[hero])}</div>
  <div class="resultlinks">${btn('kingdoms','왕국 비교','secondary')}${btn('challenges:'+hero,'도전 기록','secondary')}</div>
  ${nextGoal?btn('advance','새로운 규칙에 도전 · '+Voyage.modes[nextGoal].name+' '+nextGoal+'점','soft full'):''}
- ${btn('again','같은 설정으로 한 판 더','primary full')}${btn('home','홈으로','quiet')}${btn('log','기록 보기','quiet')}${btn('sound','소리 설정','quiet')}${shared?btn('switch','사용자 전환 · 경기 지우기','secondary full'):''}</section>`;
+ ${s.opening!=null?btn('again','새 배치로 한 판 더','secondary full'):''}${btn('log','기록 보기','quiet')}${btn('sound','소리 설정','quiet')}${shared?btn('switch','사용자 전환 · 경기 지우기','secondary full'):''}</section>`;
  scrollTo(0,0);
 }
 function resume(mask=true,reset=true){
@@ -1198,7 +1340,7 @@ function resume(mask=true,reset=true){
 function tools(message=''){
  const transfer=!shared&&storage;
  popup('tools','수업과 저장',`
-   <p>현재 <b>${shared?'공용 기기':storage?'개인 기기':'이 창에서만 진행'}</b> · ${shared?'번호로 참여해요. 사용자 전환이나 새로고침 시 경기가 사라져요.':storage?'7.0은 이 사이트의 같은 브라우저에 한 판을 저장해요. 6.0과 따로 보관해요. 별명에 실명을 쓰지 마세요.':'이 창을 닫거나 새로고침하면 지금 경기가 사라져요.'}</p>
+   <p>현재 <b>${shared?'공용 기기':storage?'개인 기기':'이 창에서만 진행'}</b> · ${shared?'번호로 참여해요. 사용자 전환이나 새로고침 시 경기가 사라져요.':storage?'이 사이트의 같은 브라우저에 일반 경기 한 판을 저장해요. 6.0과 따로 보관해요. 별명에 실명을 쓰지 마세요.':'이 창을 닫거나 새로고침하면 지금 경기가 사라져요.'}</p>
    <div class="choices">${btn('wide',wide?'큰 화면 끄기':'큰 화면 켜기','pick '+(wide?'chosen':''),'aria-pressed="'+wide+'"')}${btn('practice','건물 짓기 연습','pick')}</div>
    <p>큰 화면은 글자와 버튼을 키워요. 지원하는 기기에서는 전체 화면으로 열려요.</p>
    <h3>공용 태블릿</h3>
@@ -1207,7 +1349,7 @@ function tools(message=''){
    ${!storage?'<p>공용 설정을 바꿀 수 없어요. 이전 저장이 남아 있을 수 있으니 이 상태로 기기를 넘기지 마세요.</p>':''}
    ${!shared?`<h3>개인 경기 관리</h3>
    ${classicLink}
-   ${Object.keys(legacy).length?'<p>아래 파일을 내려받아 같은 버전의 달빛 항로에서 ‘백업 열기’로 이어가세요. 7.0 경기를 시작해도 이 기록은 남아요.</p>'+Object.keys(legacy).map(v=>btn(v==='2'?'legacy':'legacy'+v,(v==='4'?'4.0~6.0':v+'.0')+' 기록 백업 받기','soft full')).join(''):''}
+   ${Object.keys(legacy).length?'<p>아래 파일을 내려받아 같은 버전의 달빛 항로에서 ‘백업 열기’로 이어가세요. 새 경기를 시작해도 이전 버전 기록은 남아요.</p>'+Object.keys(legacy).map(v=>btn(v==='2'?'legacy':'legacy'+v,(v==='4'?'4.0~6.0':v+'.0')+' 기록 백업 받기','soft full')).join(''):''}
    <p>${invalid?'기록이 손상됐어요. 다시 읽거나 이전 백업을 열어 보세요.':s?'백업 파일에 별명과 찜한 건물도 담겨요. 개인 기기에만 보관하세요.':'저장한 경기가 없어요. 경기 중 홈에 오면 백업할 수 있어요.'}</p>
    ${invalid?btn('reread','저장 다시 읽기','soft full'):''}
    <div class="choices">${btn('export','백업 받기','pick',s?'':'disabled')}${btn('import','백업 열기','pick',transfer?'':'disabled')}</div>
@@ -1341,10 +1483,12 @@ async function storeState(candidate,fresh=false,planning=false){
    return;
  }
  const before=s;
+ const origin=!fresh&&!planning&&before?actionOrigin(before,candidate):null;
  const changed=!s||candidate.turn!==s.turn||fresh;
  const held=!fresh&&s&&candidate.seats[s.turn].hand.length>s.seats[s.turn].hand.length;
  if(!fresh&&!planning&&s){rememberBuild(s,candidate);focusGoal=-1;}
  if(fresh)tracked=-1;
+ if(!planning)clearTurn();else compareId=-1;
  if(changed&&candidate.config.mode==='local')search=null;
  s=candidate;invalid=false;
  if(course){
@@ -1371,7 +1515,10 @@ async function storeState(candidate,fresh=false,planning=false){
  if(document.hidden&&s.config.mode==='local'&&s.phase!=='end'){locked=false;shield();return;}
  resume(changed,changed);
  if(course&&classWarning)announce(classWarning);
- if(!fresh&&screen==='board')motion(before,s);
+ if(!fresh&&screen!=='result'){
+   if(screen==='board')motion(before,s);
+   receipt(before,s,origin);
+ }
 }
 function commit(action){
  if(locked||!s||screen!=='board')return;
@@ -1430,15 +1577,19 @@ function action(key,el){
  if(screen==='board'||['quick','start','resume','again','unlock','lessonPlay','practice'].includes(a))audio?.unlock();
  if(manage(a))return;
  if(a==='menu'){menu();return;}
+ if(a==='recap'){showRecap();return;}
+ if(a==='uncompare'){compareId=-1;comparePrice();app.querySelector('.shell').scrollTop=0;keepPrices();focusAction('pick:'+s.supply.findIndex(Boolean),app);return;}
+ if(a==='info'||a==='zoomTier'){
+   if(a==='info')showBoardInfo=!showBoardInfo;
+   else zoomChoice=!app.classList.contains('zoomTier');
+   arrangeMarket();app.querySelector('.shell').scrollTop=0;keepPrices();return;
+ }
  if(a==='tier'){
+   tierIndex=n;arrangeMarket();keepPrices();
    const row=app.querySelector('.tier'+n);
-   row.scrollIntoView({block:'center'});
+   if(!app.classList.contains('zoomTier'))row.scrollIntoView({block:'center'});
    const target=row.querySelector('button:not(:disabled)');
    if(target instanceof HTMLElement)target.focus({preventScroll:true});return;
- }
- if(a==='compact'){
-   compact=!compact;app.classList.toggle('compact',compact);
-   el.setAttribute('aria-expanded',String(!compact));el.textContent=compact?'보유량 펼치기':'보유량 접기';return;
  }
  if(a==='speed'){
    speed=n;document.documentElement.dataset.speed=b;
@@ -1502,7 +1653,7 @@ function action(key,el){
  if(a==='track'){
    tracked=tracked===n?-1:n;close();board();drawSelection();focusAction('challenges:0',app);return;
  }
- if(a==='log'){recordList();return;}
+ if(a==='log'){if(modal==='recap')remember(showRecap);recordList();return;}
  if(a==='missions'&&!simple()){requests();return;}
  if(a==='focusGoal'){
    focusGoal=focusGoal===n?-1:n;
@@ -1528,7 +1679,11 @@ function action(key,el){
    const [removed]=selection.splice(n,1);audio?.play('undo');
    drawSelection();focusAction('pick:'+removed,app);break;
  }
- case 'toBank':close();focusAction('pick:'+s.supply.findIndex(Boolean),app)?.scrollIntoView({block:'nearest'});break;
+ case 'toBank':{
+   compareId=selectedId;close();comparePrice();
+   const pick=focusAction('pick:'+s.supply.findIndex(Boolean),app);
+   if(!docked.matches)pick?.scrollIntoView({block:'nearest'});break;
+ }
  case 'reselect':selection=[];close();drawSelection();focusAction('pick:'+s.supply.findIndex(Boolean),app);break;
  case 'receive':
  case 'collect':
